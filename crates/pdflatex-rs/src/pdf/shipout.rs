@@ -709,6 +709,7 @@ impl Vm {
                 page_group,
                 content_monochrome_only,
                 Some(&self.pdf_workers),
+                self.host.pdf_resource_cache(),
             )
             .map_err(ShipoutError::Io)?;
         // Imported Type 1 replacement performs its map lookup while writing
@@ -2668,83 +2669,313 @@ impl Vm {
                     let body = crate::pdf::stream_body_with_header(&copy.idat, &filter, &header);
                     (ObjectBody::Ready(body), false)
                 } else {
-                    let output = crate::pdf::image::png_output(png, &options).map_err(|error| {
-                        ShipoutError::PdfError {
-                            primitive: "image",
-                            message: error.message(),
+                    use crate::pdf::font::{
+                        CachedPngColorSpace, PendingPngCacheCapture, PendingPngColorSpace,
+                        PendingPngStream, PngEncodedCacheKey,
+                    };
+                    let resource_cache = self.host.pdf_resource_cache().cloned();
+                    let normalized_level = if compress_level <= 0 {
+                        0
+                    } else {
+                        compress_level.clamp(1, 9)
+                    };
+                    let png_cache_key = resource_cache.as_ref().map(|_| PngEncodedCacheKey {
+                        png_sha256: crate::checkpoint::sha256(&bytes),
+                        png_len: bytes.len() as u64,
+                        major: options.major,
+                        minor: options.minor,
+                        hicolor: options.hicolor,
+                        apply_gamma: options.apply_gamma,
+                        compress_level: normalized_level,
+                    });
+                    let cached_png = match (&resource_cache, png_cache_key.as_ref()) {
+                        (Some(handle), Some(key)) => {
+                            handle.lock().ok().and_then(|mut c| c.get_png_encoded(key))
                         }
-                    })?;
-                    let mut header = Self::image_header(&entry, attr.as_deref())?;
-                    header.extend_from_slice(
-                        format!(
-                            "/Width {}\n/Height {}\n/BitsPerComponent {}\n",
-                            output.width, output.height, output.bits_per_component
-                        )
-                        .as_bytes(),
-                    );
-                    match output.colorspace {
-                        crate::pdf::image::PngColorSpace::Gray => {
-                            if entry.colorspace_ref != 0 {
-                                header.extend_from_slice(
-                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
-                                        .as_bytes(),
-                                );
-                            } else {
-                                header.extend_from_slice(b"/ColorSpace /DeviceGray\n");
-                            }
-                        }
-                        crate::pdf::image::PngColorSpace::Rgb => {
-                            if entry.colorspace_ref != 0 {
-                                header.extend_from_slice(
-                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
-                                        .as_bytes(),
-                                );
-                            } else {
-                                header.extend_from_slice(b"/ColorSpace /DeviceRGB\n");
-                            }
-                        }
-                        crate::pdf::image::PngColorSpace::Indexed { hival, palette } => {
-                            // Palette object is allocated even when an
-                            // explicit colorspace ref makes it unreferenced,
-                            // exactly as write_png_palette does.
-                            let palette_object =
-                                self.state.pdf_objects.reserve(PdfObjectKind::Other);
-                            if entry.colorspace_ref != 0 {
-                                header.extend_from_slice(
-                                    format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
-                                        .as_bytes(),
-                                );
-                            } else {
-                                header.extend_from_slice(
-                                    format!(
-                                        "/ColorSpace [/Indexed /DeviceRGB {} {} 0 R]\n",
-                                        hival, palette_object.0
-                                    )
-                                    .as_bytes(),
-                                );
-                            }
-                            let palette_body = self.compressed_stream(palette, Vec::new(), compress_level)?;
-                            extra_objects.push((palette_object, palette_body));
-                        }
-                    }
-                    if let Some(smask) = output.smask {
-                        let smask_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                        _ => None,
+                    };
+                    if let Some(cached) = cached_png {
+                        let mut header = Self::image_header(&entry, attr.as_deref())?;
                         header.extend_from_slice(
-                            format!("/SMask {} 0 R\n", smask_object.0).as_bytes(),
-                        );
-                        let mut smask_header = b"/Type /XObject\n/Subtype /Image\n".to_vec();
-                        smask_header.extend_from_slice(
                             format!(
-                                "/Width {}\n/Height {}\n/BitsPerComponent 8\n/ColorSpace /DeviceGray\n",
-                                output.width, output.height
+                                "/Width {}\n/Height {}\n/BitsPerComponent {}\n",
+                                cached.width, cached.height, cached.bits_per_component
                             )
                             .as_bytes(),
                         );
-                        let smask_body = self.compressed_stream(smask, smask_header, compress_level)?;
-                        extra_objects.push((smask_object, smask_body));
+                        match &cached.colorspace {
+                            CachedPngColorSpace::Gray => {
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(b"/ColorSpace /DeviceGray\n");
+                                }
+                            }
+                            CachedPngColorSpace::Rgb => {
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(b"/ColorSpace /DeviceRGB\n");
+                                }
+                            }
+                            CachedPngColorSpace::Indexed {
+                                hival,
+                                palette_payload,
+                                palette_filter,
+                            } => {
+                                let palette_object =
+                                    self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(
+                                        format!(
+                                            "/ColorSpace [/Indexed /DeviceRGB {} {} 0 R]\n",
+                                            hival, palette_object.0
+                                        )
+                                        .as_bytes(),
+                                    );
+                                }
+                                let palette_body = ObjectBody::shared_stream(
+                                    &[],
+                                    palette_filter,
+                                    std::sync::Arc::clone(palette_payload),
+                                );
+                                extra_objects.push((palette_object, palette_body));
+                            }
+                        }
+                        if let Some((smask_payload, smask_filter)) = &cached.smask {
+                            let smask_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                            header.extend_from_slice(
+                                format!("/SMask {} 0 R\n", smask_object.0).as_bytes(),
+                            );
+                            let mut smask_header = b"/Type /XObject\n/Subtype /Image\n".to_vec();
+                            smask_header.extend_from_slice(
+                                format!(
+                                    "/Width {}\n/Height {}\n/BitsPerComponent 8\n/ColorSpace /DeviceGray\n",
+                                    cached.width, cached.height
+                                )
+                                .as_bytes(),
+                            );
+                            let smask_body = ObjectBody::shared_stream(
+                                &smask_header,
+                                smask_filter,
+                                std::sync::Arc::clone(smask_payload),
+                            );
+                            extra_objects.push((smask_object, smask_body));
+                        }
+                        let body = ObjectBody::shared_stream(
+                            &header,
+                            cached.data_filter,
+                            std::sync::Arc::clone(&cached.data_payload),
+                        );
+                        (body, cached.needs_group)
+                    } else {
+                        let output =
+                            crate::pdf::image::png_output(png, &options).map_err(|error| {
+                                ShipoutError::PdfError {
+                                    primitive: "image",
+                                    message: error.message(),
+                                }
+                            })?;
+                        let stream_filter = if compress_level <= 0 {
+                            ""
+                        } else {
+                            "/Filter /FlateDecode"
+                        };
+                        let stream_known_bytes = |body: &ObjectBody| -> usize {
+                            match body {
+                                ObjectBody::SharedStream(s) => s.payload_len(),
+                                ObjectBody::Pending(d) => d.try_payload_len().unwrap_or(0),
+                                ObjectBody::Ready(v) => v.len(),
+                            }
+                        };
+                        let capture_stream = |body: &ObjectBody| -> Option<PendingPngStream> {
+                            match body {
+                                ObjectBody::SharedStream(s) => {
+                                    Some(PendingPngStream::Ready(s.payload_arc()))
+                                }
+                                ObjectBody::Pending(deferred) => {
+                                    Some(PendingPngStream::Deferred(std::sync::Arc::clone(deferred)))
+                                }
+                                ObjectBody::Ready(_) => None,
+                            }
+                        };
+                        let should_capture = png_cache_key
+                            .as_ref()
+                            .is_some_and(|key| !self.pending_png_cache.contains_key(key));
+                        let mut known_bytes = 0usize;
+                        let mut header = Self::image_header(&entry, attr.as_deref())?;
+                        header.extend_from_slice(
+                            format!(
+                                "/Width {}\n/Height {}\n/BitsPerComponent {}\n",
+                                output.width, output.height, output.bits_per_component
+                            )
+                            .as_bytes(),
+                        );
+                        let mut palette_extra_idx: Option<(usize, u16)> = None;
+                        let mut cs_kind = 0u8; // 0 = Gray, 1 = Rgb, 2 = Indexed
+                        match output.colorspace {
+                            crate::pdf::image::PngColorSpace::Gray => {
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(b"/ColorSpace /DeviceGray\n");
+                                }
+                            }
+                            crate::pdf::image::PngColorSpace::Rgb => {
+                                cs_kind = 1;
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(b"/ColorSpace /DeviceRGB\n");
+                                }
+                            }
+                            crate::pdf::image::PngColorSpace::Indexed { hival, palette } => {
+                                cs_kind = 2;
+                                // Palette object is allocated even when an
+                                // explicit colorspace ref makes it unreferenced,
+                                // exactly as write_png_palette does.
+                                let palette_object =
+                                    self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                                if entry.colorspace_ref != 0 {
+                                    header.extend_from_slice(
+                                        format!("/ColorSpace {} 0 R\n", entry.colorspace_ref)
+                                            .as_bytes(),
+                                    );
+                                } else {
+                                    header.extend_from_slice(
+                                        format!(
+                                            "/ColorSpace [/Indexed /DeviceRGB {} {} 0 R]\n",
+                                            hival, palette_object.0
+                                        )
+                                        .as_bytes(),
+                                    );
+                                }
+                                let palette_body = self.compressed_stream_uncached(
+                                    palette,
+                                    Vec::new(),
+                                    compress_level,
+                                )?;
+                                known_bytes =
+                                    known_bytes.saturating_add(stream_known_bytes(&palette_body));
+                                palette_extra_idx = Some((extra_objects.len(), hival));
+                                extra_objects.push((palette_object, palette_body));
+                            }
+                        }
+                        let mut smask_extra_idx: Option<usize> = None;
+                        if let Some(smask) = output.smask {
+                            let smask_object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
+                            header.extend_from_slice(
+                                format!("/SMask {} 0 R\n", smask_object.0).as_bytes(),
+                            );
+                            let mut smask_header = b"/Type /XObject\n/Subtype /Image\n".to_vec();
+                            smask_header.extend_from_slice(
+                                format!(
+                                    "/Width {}\n/Height {}\n/BitsPerComponent 8\n/ColorSpace /DeviceGray\n",
+                                    output.width, output.height
+                                )
+                                .as_bytes(),
+                            );
+                            let smask_body = self.compressed_stream_uncached(
+                                smask,
+                                smask_header,
+                                compress_level,
+                            )?;
+                            known_bytes =
+                                known_bytes.saturating_add(stream_known_bytes(&smask_body));
+                            smask_extra_idx = Some(extra_objects.len());
+                            extra_objects.push((smask_object, smask_body));
+                        }
+                        let body = self.compressed_stream_uncached(
+                            output.data,
+                            header,
+                            compress_level,
+                        )?;
+                        known_bytes = known_bytes.saturating_add(stream_known_bytes(&body));
+                        // Pre-admission size gate: never clone handles or queue
+                        // captures whose already-known bytes exceed the PNG cache cap.
+                        if should_capture
+                            && crate::pdf::font::png_entry_fits_cache(known_bytes)
+                        {
+                            if let (Some(handle), Some(key), Some(data_stream)) =
+                                (resource_cache, png_cache_key, capture_stream(&body))
+                            {
+                                let pending_cs = match cs_kind {
+                                    0 => Some(PendingPngColorSpace::Gray),
+                                    1 => Some(PendingPngColorSpace::Rgb),
+                                    _ => palette_extra_idx.and_then(|(idx, hival)| {
+                                        capture_stream(&extra_objects[idx].1).map(
+                                            |palette_stream| PendingPngColorSpace::Indexed {
+                                                hival,
+                                                palette_stream,
+                                                palette_filter: stream_filter,
+                                            },
+                                        )
+                                    }),
+                                };
+                                let pending_smask = match smask_extra_idx {
+                                    None => Some(None),
+                                    Some(idx) => capture_stream(&extra_objects[idx].1)
+                                        .map(|s| Some((s, stream_filter))),
+                                };
+                                if let (Some(colorspace), Some(smask)) = (pending_cs, pending_smask)
+                                {
+                                    let all_ready =
+                                        matches!(data_stream, PendingPngStream::Ready(_))
+                                            && smask.as_ref().is_none_or(|(s, _)| {
+                                                matches!(s, PendingPngStream::Ready(_))
+                                            })
+                                            && match &colorspace {
+                                                PendingPngColorSpace::Indexed {
+                                                    palette_stream,
+                                                    ..
+                                                } => matches!(
+                                                    palette_stream,
+                                                    PendingPngStream::Ready(_)
+                                                ),
+                                                _ => true,
+                                            };
+                                    let capture = PendingPngCacheCapture {
+                                        key,
+                                        width: output.width,
+                                        height: output.height,
+                                        bits_per_component: output.bits_per_component,
+                                        needs_group: output.needs_group,
+                                        colorspace,
+                                        data_stream,
+                                        data_filter: stream_filter,
+                                        smask,
+                                    };
+                                    if all_ready {
+                                        if let Some((k, encoded)) = capture.resolve() {
+                                            if let Ok(mut c) = handle.lock() {
+                                                c.insert_png_encoded(k, encoded);
+                                            }
+                                        }
+                                    } else {
+                                        self.pending_png_cache.push(capture);
+                                    }
+                                }
+                            }
+                        }
+                        (body, output.needs_group)
                     }
-                    let body = self.compressed_stream(output.data, header, compress_level)?;
-                    (body, output.needs_group)
                 };
                 (body, needs_group)
             }
@@ -3380,6 +3611,22 @@ impl Vm {
     }
 
     fn compressed_stream(
+        &self,
+        data: Vec<u8>,
+        header: Vec<u8>,
+        level: i32,
+    ) -> Result<ObjectBody, ShipoutError> {
+        ObjectBody::stream_with_cache(
+            Cow::Owned(data),
+            header,
+            level,
+            Some(&self.pdf_workers),
+            self.host.pdf_resource_cache(),
+        )
+        .map_err(ShipoutError::Io)
+    }
+
+    fn compressed_stream_uncached(
         &self,
         data: Vec<u8>,
         header: Vec<u8>,

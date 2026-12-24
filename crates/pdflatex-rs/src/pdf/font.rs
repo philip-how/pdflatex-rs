@@ -23,6 +23,12 @@ use crate::pdf::type1subset::{SubsetProgram, decrypt_eexec, make_subset_tag};
 const MAX_CACHED_DEFAULT_MAPS: usize = 8;
 const MAX_CACHED_FONT_FACES: usize = 256;
 const MAX_CACHED_SUBSETS: usize = 256;
+pub(crate) const MAX_CACHED_DEFLATE_STREAMS: usize = 512;
+pub(crate) const MAX_CACHED_DEFLATE_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MIN_CACHED_DEFLATE_INPUT_BYTES: usize = 128;
+pub(crate) const MAX_CACHED_DEFLATE_INPUT_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_CACHED_PNG_ENCODED: usize = 64;
+pub(crate) const MAX_CACHED_PNG_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug)]
 struct BoundedCache<K, V> {
@@ -62,6 +68,365 @@ impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
         self.order.push_back(key.clone());
         self.map.insert(key, value);
     }
+}
+
+/// Strictly byte-bounded FIFO cache accounting for both keys (map + queue)
+/// and retained value heap bytes plus per-entry container overhead.
+#[derive(Debug)]
+pub(crate) struct ByteBoundedCache<K, V> {
+    map: HashMap<K, (V, usize)>,
+    order: VecDeque<K>,
+    used_bytes: usize,
+    max_entries: usize,
+    max_bytes: usize,
+}
+
+impl<K: Eq + Hash + Copy, V: Clone> ByteBoundedCache<K, V> {
+    pub(crate) fn new(max_entries: usize, max_bytes: usize) -> Self {
+        Self {
+            map: HashMap::new(),
+            order: VecDeque::new(),
+            used_bytes: 0,
+            max_entries,
+            max_bytes,
+        }
+    }
+
+    #[inline]
+    fn entry_overhead() -> usize {
+        // Two copies of K (HashMap + VecDeque), V + usize slot, plus ~64B
+        // HashMap bucket / Arc control-block overhead.
+        2 * std::mem::size_of::<K>() + std::mem::size_of::<(V, usize)>() + 64
+    }
+
+    pub(crate) fn get(&self, key: &K) -> Option<V> {
+        self.map.get(key).map(|(v, _)| v.clone())
+    }
+
+    pub(crate) fn insert(&mut self, key: K, value: V, value_heap_bytes: usize) -> bool {
+        if self.max_entries == 0 || self.max_bytes == 0 {
+            return false;
+        }
+        let Some(entry_bytes) = Self::entry_overhead().checked_add(value_heap_bytes) else {
+            return false;
+        };
+        if entry_bytes > self.max_bytes {
+            return false;
+        }
+        if let Some((_, old_bytes)) = self.map.get(&key) {
+            let old_bytes = *old_bytes;
+            // Updating an existing key: adjust byte accounting, evict other
+            // entries if the new value is larger, and keep FIFO order unique.
+            self.used_bytes = self.used_bytes.saturating_sub(old_bytes);
+            if self.used_bytes.saturating_add(entry_bytes) > self.max_bytes {
+                // Remove old entry first so FIFO eviction won't touch it.
+                self.map.remove(&key);
+                self.order.retain(|k| k != &key);
+            } else {
+                self.map.insert(key, (value, entry_bytes));
+                self.used_bytes += entry_bytes;
+                return true;
+            }
+        }
+        while self.map.len() >= self.max_entries
+            || self.used_bytes.saturating_add(entry_bytes) > self.max_bytes
+        {
+            let Some(evicted) = self.order.pop_front() else {
+                break;
+            };
+            if let Some((_, evicted_bytes)) = self.map.remove(&evicted) {
+                self.used_bytes = self.used_bytes.saturating_sub(evicted_bytes);
+            }
+        }
+        if self.map.len() >= self.max_entries
+            || self.used_bytes.saturating_add(entry_bytes) > self.max_bytes
+        {
+            return false;
+        }
+        self.order.push_back(key);
+        self.map.insert(key, (value, entry_bytes));
+        self.used_bytes += entry_bytes;
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn used_bytes(&self) -> usize {
+        self.used_bytes
+    }
+
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.map.len()
+    }
+}
+
+/// Content-addressed key for deterministic `deflate_bytes(input, level)` output.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct DeflateStreamCacheKey {
+    pub(crate) sha256: [u8; 32],
+    pub(crate) len: u64,
+    pub(crate) level: i32,
+}
+
+/// Content-addressed key for deterministic non-copy PNG decoding + compression.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct PngEncodedCacheKey {
+    pub(crate) png_sha256: [u8; 32],
+    pub(crate) png_len: u64,
+    pub(crate) major: i32,
+    pub(crate) minor: i32,
+    pub(crate) hicolor: bool,
+    pub(crate) apply_gamma: bool,
+    pub(crate) compress_level: i32,
+}
+
+#[derive(Debug)]
+pub(crate) enum CachedPngColorSpace {
+    Gray,
+    Rgb,
+    Indexed {
+        hival: u16,
+        palette_payload: Arc<[u8]>,
+        palette_filter: &'static str,
+    },
+}
+
+/// Object-number-independent cached PDF payloads for one non-copy PNG image.
+#[derive(Debug)]
+pub(crate) struct CachedPngEncoded {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) bits_per_component: u8,
+    pub(crate) needs_group: bool,
+    pub(crate) colorspace: CachedPngColorSpace,
+    pub(crate) data_payload: Arc<[u8]>,
+    pub(crate) data_filter: &'static str,
+    pub(crate) smask: Option<(Arc<[u8]>, &'static str)>,
+}
+
+impl CachedPngEncoded {
+    pub(crate) fn heap_bytes(&self) -> usize {
+        let mut bytes = self.data_payload.len();
+        if let Some((smask, _)) = &self.smask {
+            bytes = bytes.saturating_add(smask.len());
+        }
+        if let CachedPngColorSpace::Indexed { palette_payload, .. } = &self.colorspace {
+            bytes = bytes.saturating_add(palette_payload.len());
+        }
+        bytes
+    }
+}
+
+/// Stream payload captured either immediately from a shared immutable
+/// `SharedStreamBody` (`Ready`) or from a `DeferredBody` after
+/// `finish_with_cache` drains the `PdfWorkPool` (zero payload copies in both).
+#[derive(Debug)]
+pub(crate) enum PendingPngStream {
+    Ready(Arc<[u8]>),
+    Deferred(Arc<super::worker::DeferredBody>),
+}
+
+impl PendingPngStream {
+    pub(crate) fn known_sync_bytes(&self) -> usize {
+        match self {
+            Self::Ready(bytes) => bytes.len(),
+            Self::Deferred(_) => 0,
+        }
+    }
+
+    pub(crate) fn deferred_overhead_bytes(&self) -> usize {
+        match self {
+            Self::Ready(_) => 0,
+            Self::Deferred(_) => std::mem::size_of::<super::worker::DeferredBody>() + 64,
+        }
+    }
+
+    pub(crate) fn resolve(self) -> Option<Arc<[u8]>> {
+        match self {
+            Self::Ready(bytes) => Some(bytes),
+            Self::Deferred(body) => body.payload_arc(),
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum PendingPngColorSpace {
+    Gray,
+    Rgb,
+    Indexed {
+        hival: u16,
+        palette_stream: PendingPngStream,
+        palette_filter: &'static str,
+    },
+}
+
+#[derive(Debug)]
+pub(crate) struct PendingPngCacheCapture {
+    pub(crate) key: PngEncodedCacheKey,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) bits_per_component: u8,
+    pub(crate) needs_group: bool,
+    pub(crate) colorspace: PendingPngColorSpace,
+    pub(crate) data_stream: PendingPngStream,
+    pub(crate) data_filter: &'static str,
+    pub(crate) smask: Option<(PendingPngStream, &'static str)>,
+}
+
+impl PendingPngCacheCapture {
+    /// Conservative per-entry memory charge (metadata + synchronous payload
+    /// bytes + deferred-handle overhead) used to strictly bound `PendingPngQueue`.
+    pub(crate) fn accounted_bytes(&self) -> usize {
+        let mut bytes = std::mem::size_of::<Self>() + 64;
+        bytes = bytes
+            .saturating_add(self.data_stream.known_sync_bytes())
+            .saturating_add(self.data_stream.deferred_overhead_bytes());
+        if let Some((s, _)) = &self.smask {
+            bytes = bytes
+                .saturating_add(s.known_sync_bytes())
+                .saturating_add(s.deferred_overhead_bytes());
+        }
+        if let PendingPngColorSpace::Indexed { palette_stream, .. } = &self.colorspace {
+            bytes = bytes
+                .saturating_add(palette_stream.known_sync_bytes())
+                .saturating_add(palette_stream.deferred_overhead_bytes());
+        }
+        bytes
+    }
+
+    pub(crate) fn resolve(self) -> Option<(PngEncodedCacheKey, Arc<CachedPngEncoded>)> {
+        let data_payload = self.data_stream.resolve()?;
+        let smask = match self.smask {
+            Some((stream, filter)) => Some((stream.resolve()?, filter)),
+            None => None,
+        };
+        let colorspace = match self.colorspace {
+            PendingPngColorSpace::Gray => CachedPngColorSpace::Gray,
+            PendingPngColorSpace::Rgb => CachedPngColorSpace::Rgb,
+            PendingPngColorSpace::Indexed {
+                hival,
+                palette_stream,
+                palette_filter,
+            } => CachedPngColorSpace::Indexed {
+                hival,
+                palette_payload: palette_stream.resolve()?,
+                palette_filter,
+            },
+        };
+        let encoded = CachedPngEncoded {
+            width: self.width,
+            height: self.height,
+            bits_per_component: self.bits_per_component,
+            needs_group: self.needs_group,
+            colorspace,
+            data_payload,
+            data_filter: self.data_filter,
+            smask,
+        };
+        if !png_entry_fits_cache(encoded.heap_bytes()) {
+            return None;
+        }
+        Some((self.key, Arc::new(encoded)))
+    }
+}
+
+/// Strictly bounded per-compile queue of deferred non-copy PNG captures waiting
+/// for `finish_with_cache` to drain `PdfWorkPool`. Deduplicates by
+/// `PngEncodedCacheKey` and enforces both entry-count and byte caps (including
+/// metadata and mixed synchronous payload bytes) with FIFO eviction.
+#[derive(Debug)]
+pub(crate) struct PendingPngQueue {
+    entries: VecDeque<(PendingPngCacheCapture, usize)>,
+    used_bytes: usize,
+    max_entries: usize,
+    max_bytes: usize,
+}
+
+impl Default for PendingPngQueue {
+    fn default() -> Self {
+        Self::new(MAX_CACHED_PNG_ENCODED, MAX_CACHED_PNG_BYTES)
+    }
+}
+
+impl PendingPngQueue {
+    pub(crate) fn new(max_entries: usize, max_bytes: usize) -> Self {
+        Self {
+            entries: VecDeque::new(),
+            used_bytes: 0,
+            max_entries,
+            max_bytes,
+        }
+    }
+
+    pub(crate) fn contains_key(&self, key: &PngEncodedCacheKey) -> bool {
+        self.entries.iter().any(|(cap, _)| &cap.key == key)
+    }
+
+    pub(crate) fn push(&mut self, capture: PendingPngCacheCapture) -> bool {
+        if self.max_entries == 0 || self.max_bytes == 0 {
+            return false;
+        }
+        if self.contains_key(&capture.key) {
+            return false;
+        }
+        let entry_bytes = capture.accounted_bytes();
+        if entry_bytes > self.max_bytes {
+            return false;
+        }
+        while self.entries.len() >= self.max_entries
+            || self.used_bytes.saturating_add(entry_bytes) > self.max_bytes
+        {
+            let Some((_, evicted_bytes)) = self.entries.pop_front() else {
+                break;
+            };
+            self.used_bytes = self.used_bytes.saturating_sub(evicted_bytes);
+        }
+        if self.entries.len() >= self.max_entries
+            || self.used_bytes.saturating_add(entry_bytes) > self.max_bytes
+        {
+            return false;
+        }
+        self.entries.push_back((capture, entry_bytes));
+        self.used_bytes += entry_bytes;
+        true
+    }
+
+    pub(crate) fn drain_all(&mut self) -> VecDeque<PendingPngCacheCapture> {
+        self.used_bytes = 0;
+        std::mem::take(&mut self.entries)
+            .into_iter()
+            .map(|(cap, _)| cap)
+            .collect()
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+        self.used_bytes = 0;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn used_bytes(&self) -> usize {
+        self.used_bytes
+    }
+}
+
+#[inline]
+pub(crate) fn deflate_payload_fits_cache(payload_len: usize) -> bool {
+    ByteBoundedCache::<DeflateStreamCacheKey, Arc<[u8]>>::entry_overhead()
+        .checked_add(payload_len)
+        .is_some_and(|total| total <= MAX_CACHED_DEFLATE_BYTES)
+}
+
+#[inline]
+pub(crate) fn png_entry_fits_cache(heap_bytes: usize) -> bool {
+    ByteBoundedCache::<PngEncodedCacheKey, Arc<CachedPngEncoded>>::entry_overhead()
+        .checked_add(heap_bytes)
+        .is_some_and(|total| total <= MAX_CACHED_PNG_BYTES)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -627,12 +992,101 @@ struct PkFaceCacheKey {
 /// ledger recording, and admission validation before consulting this cache;
 /// entries are keyed strictly by fresh-read SHA-256 + byte length plus all
 /// semantic inputs.
+/// Strictly byte-bounded, job-local deterministic compression and PNG payload
+/// cache.  Unlike per-session font/map caches, this handle may be shared across
+/// fresh rebuilds of a single document inside `PreviewRunner` because every
+/// table enforces hard entry-count and heap-byte limits and stores immutable
+/// `Arc`-backed payloads keyed by fresh-read SHA-256 + length + semantic inputs.
+#[derive(Debug)]
+pub(crate) struct PdfCompressionCache {
+    deflate_streams: ByteBoundedCache<DeflateStreamCacheKey, Arc<[u8]>>,
+    png_encoded: ByteBoundedCache<PngEncodedCacheKey, Arc<CachedPngEncoded>>,
+    #[cfg(test)]
+    deflate_hits: usize,
+    #[cfg(test)]
+    png_hits: usize,
+}
+
+impl Default for PdfCompressionCache {
+    fn default() -> Self {
+        Self {
+            deflate_streams: ByteBoundedCache::new(
+                MAX_CACHED_DEFLATE_STREAMS,
+                MAX_CACHED_DEFLATE_BYTES,
+            ),
+            png_encoded: ByteBoundedCache::new(MAX_CACHED_PNG_ENCODED, MAX_CACHED_PNG_BYTES),
+            #[cfg(test)]
+            deflate_hits: 0,
+            #[cfg(test)]
+            png_hits: 0,
+        }
+    }
+}
+
+impl PdfCompressionCache {
+    pub(crate) fn new_handle() -> PdfCompressionCacheHandle {
+        Arc::new(Mutex::new(Self::default()))
+    }
+
+    pub(crate) fn get_deflate_stream(&mut self, key: &DeflateStreamCacheKey) -> Option<Arc<[u8]>> {
+        let found = self.deflate_streams.get(key);
+        #[cfg(test)]
+        if found.is_some() {
+            self.deflate_hits += 1;
+        }
+        found
+    }
+
+    pub(crate) fn insert_deflate_stream(
+        &mut self,
+        key: DeflateStreamCacheKey,
+        compressed: Arc<[u8]>,
+    ) {
+        let heap = compressed.len();
+        self.deflate_streams.insert(key, compressed, heap);
+    }
+
+    pub(crate) fn get_png_encoded(
+        &mut self,
+        key: &PngEncodedCacheKey,
+    ) -> Option<Arc<CachedPngEncoded>> {
+        let found = self.png_encoded.get(key);
+        #[cfg(test)]
+        if found.is_some() {
+            self.png_hits += 1;
+        }
+        found
+    }
+
+    pub(crate) fn insert_png_encoded(
+        &mut self,
+        key: PngEncodedCacheKey,
+        encoded: Arc<CachedPngEncoded>,
+    ) {
+        let heap = encoded.heap_bytes();
+        self.png_encoded.insert(key, encoded, heap);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn stats(&self) -> (usize, usize, usize, usize) {
+        (
+            self.deflate_hits,
+            self.png_hits,
+            self.deflate_streams.used_bytes(),
+            self.png_encoded.used_bytes(),
+        )
+    }
+}
+
+pub(crate) type PdfCompressionCacheHandle = Arc<Mutex<PdfCompressionCache>>;
+
 #[derive(Debug)]
 pub(crate) struct PdfResourceCache {
     default_maps: BoundedCache<DefaultMapCacheKey, Arc<ParsedDefaultMap>>,
     faces: BoundedCache<FontFaceCacheKey, Arc<FontFace>>,
     pk_faces: BoundedCache<PkFaceCacheKey, Arc<FontFace>>,
     subsets: BoundedCache<SubsetCacheKey, Arc<SubsetProgram>>,
+    compression: PdfCompressionCacheHandle,
     #[cfg(test)]
     map_hits: usize,
     #[cfg(test)]
@@ -643,11 +1097,18 @@ pub(crate) struct PdfResourceCache {
 
 impl Default for PdfResourceCache {
     fn default() -> Self {
+        Self::with_compression(PdfCompressionCache::new_handle())
+    }
+}
+
+impl PdfResourceCache {
+    fn with_compression(compression: PdfCompressionCacheHandle) -> Self {
         PdfResourceCache {
             default_maps: BoundedCache::new(MAX_CACHED_DEFAULT_MAPS),
             faces: BoundedCache::new(MAX_CACHED_FONT_FACES),
             pk_faces: BoundedCache::new(MAX_CACHED_FONT_FACES),
             subsets: BoundedCache::new(MAX_CACHED_SUBSETS),
+            compression,
             #[cfg(test)]
             map_hits: 0,
             #[cfg(test)]
@@ -656,16 +1117,55 @@ impl Default for PdfResourceCache {
             subset_hits: 0,
         }
     }
-}
 
-impl PdfResourceCache {
     pub(crate) fn new_handle() -> PdfResourceCacheHandle {
         Arc::new(Mutex::new(PdfResourceCache::default()))
+    }
+
+    /// Create a fresh per-session `PdfResourceCache` (empty maps/faces/PK/subsets)
+    /// backed by a shared strictly byte-bounded `PdfCompressionCacheHandle`.
+    pub(crate) fn new_handle_with_compression(
+        compression: PdfCompressionCacheHandle,
+    ) -> PdfResourceCacheHandle {
+        Arc::new(Mutex::new(Self::with_compression(compression)))
+    }
+
+    pub(crate) fn compression_handle(&self) -> PdfCompressionCacheHandle {
+        Arc::clone(&self.compression)
+    }
+
+    pub(crate) fn get_png_encoded(
+        &mut self,
+        key: &PngEncodedCacheKey,
+    ) -> Option<Arc<CachedPngEncoded>> {
+        self.compression
+            .lock()
+            .ok()
+            .and_then(|mut c| c.get_png_encoded(key))
+    }
+
+    pub(crate) fn insert_png_encoded(
+        &mut self,
+        key: PngEncodedCacheKey,
+        encoded: Arc<CachedPngEncoded>,
+    ) {
+        if let Ok(mut c) = self.compression.lock() {
+            c.insert_png_encoded(key, encoded);
+        }
     }
 
     #[cfg(test)]
     pub(crate) fn hit_counts(&self) -> (usize, usize, usize) {
         (self.map_hits, self.face_hits, self.subset_hits)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn compression_cache_stats(&self) -> (usize, usize, usize, usize) {
+        self.compression
+            .lock()
+            .ok()
+            .map(|c| c.stats())
+            .unwrap_or((0, 0, 0, 0))
     }
 }
 
@@ -2029,11 +2529,12 @@ impl FontCache {
                 face.program.as_slice()
             };
             let header = format!("/Length1 {len1}\n/Length2 {len2}\n/Length3 {len3}\n");
-            let body = super::object::ObjectBody::stream(
+            let body = super::object::ObjectBody::stream_with_cache(
                 Cow::Borrowed(program),
                 header.into_bytes(),
                 compress_level,
                 pool,
+                resource_cache,
             )?;
             objects.put_standalone_body(shared.font_file, body);
             let state = self.descriptors.get_mut(&key).expect("collected above");
@@ -5028,5 +5529,164 @@ def\n";
         };
         assert_ne!(k600, k720);
         assert_ne!(k600, k300);
+    }
+
+    #[test]
+    fn byte_bounded_cache_enforces_key_and_value_byte_cap_and_fifo_eviction() {
+        let overhead = ByteBoundedCache::<DeflateStreamCacheKey, Arc<[u8]>>::entry_overhead();
+        // Allow at most 2 entries of 100 payload bytes each (accounting for keys + overhead).
+        let cap_bytes = 2 * (overhead + 100);
+        let mut cache = ByteBoundedCache::<DeflateStreamCacheKey, Arc<[u8]>>::new(16, cap_bytes);
+        let mk_key = |id: u8| DeflateStreamCacheKey {
+            sha256: [id; 32],
+            len: 100,
+            level: 9,
+        };
+
+        assert!(cache.insert(mk_key(1), Arc::from(vec![1u8; 100]), 100));
+        assert!(cache.insert(mk_key(2), Arc::from(vec![2u8; 100]), 100));
+        assert_eq!(cache.len(), 2);
+        assert_eq!(cache.used_bytes(), cap_bytes);
+
+        // Oversized single entry is refused without evicting live entries.
+        assert!(!cache.insert(mk_key(99), Arc::from(vec![9u8; cap_bytes]), cap_bytes));
+        assert_eq!(cache.len(), 2);
+        assert!(cache.get(&mk_key(1)).is_some());
+        assert!(cache.get(&mk_key(2)).is_some());
+
+        // Inserting a 3rd entry evicts FIFO oldest (key 1) and stays <= cap_bytes.
+        assert!(cache.insert(mk_key(3), Arc::from(vec![3u8; 100]), 100));
+        assert_eq!(cache.len(), 2);
+        assert!(cache.used_bytes() <= cap_bytes);
+        assert!(cache.get(&mk_key(1)).is_none());
+        assert!(cache.get(&mk_key(2)).is_some());
+        assert!(cache.get(&mk_key(3)).is_some());
+
+        // Updating an existing key with a larger payload evicts older entries accurately.
+        let bigger = cap_bytes - overhead;
+        assert!(cache.insert(mk_key(2), Arc::from(vec![22u8; bigger]), bigger));
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.used_bytes(), cap_bytes);
+        assert_eq!(cache.get(&mk_key(2)).unwrap().len(), bigger);
+        assert!(cache.get(&mk_key(3)).is_none());
+    }
+
+    #[test]
+    fn shared_stream_body_clones_share_payload_allocation_for_general_streams_and_snapshots() {
+        use crate::pdf::object::{ObjectBody, ObjectStore, PdfObjectKind};
+
+        let cache = PdfResourceCache::new_handle();
+        let input: Vec<u8> = b"BT /F1 10 Tf (Shared immutable stream payload) Tj ET\n"
+            .iter()
+            .copied()
+            .cycle()
+            .take(8192)
+            .collect();
+
+        // Miss populates cache and returns SharedStream; hit returns SharedStream
+        // sharing the EXACT same Arc<[u8]> allocation (zero payload copy).
+        let body1 = ObjectBody::stream_with_cache(
+            Cow::Borrowed(&input),
+            b"/X 1\n".to_vec(),
+            6,
+            None,
+            Some(&cache),
+        )
+        .expect("miss stream");
+        let body2 = ObjectBody::stream_with_cache(
+            Cow::Borrowed(&input),
+            b"/X 2\n".to_vec(),
+            6,
+            None,
+            Some(&cache),
+        )
+        .expect("hit stream");
+        let (p1, p2) = match (&body1, &body2) {
+            (ObjectBody::SharedStream(s1), ObjectBody::SharedStream(s2)) => {
+                (s1.payload_arc(), s2.payload_arc())
+            }
+            other => panic!("expected SharedStream variants, got {other:?}"),
+        };
+        assert!(
+            Arc::ptr_eq(&p1, &p2),
+            "cached stream hit must share immutable Arc<[u8]> backing with zero payload copy"
+        );
+        // Verify exact byte-for-byte serialization parity with stream_body_with_header.
+        let expected1 = crate::pdf::stream_body_with_header(&p1, "/Filter /FlateDecode", b"/X 1\n");
+        let expected2 = crate::pdf::stream_body_with_header(&p2, "/Filter /FlateDecode", b"/X 2\n");
+        assert_eq!(body1.to_vec().unwrap(), expected1);
+        assert_eq!(body2.to_vec().unwrap(), expected2);
+
+        // Snapshot clones of ObjectStore must share the exact same Arc<[u8]>
+        // without duplicating payload bytes across retained checkpoints.
+        let mut store = ObjectStore::new();
+        let id = store.reserve(PdfObjectKind::Other);
+        store.put_standalone_body(id, body2);
+        let snap1 = store.clone();
+        let snap2 = store.clone();
+        assert_eq!(snap1.object_body(id).as_deref(), Some(expected2.as_slice()));
+        assert_eq!(snap2.object_body(id).as_deref(), Some(expected2.as_slice()));
+        // Total strong refs: cache (1) + body1 (1) + store (1) + snap1 (1) + snap2 (1) + p1 (1) + p2 (1) = 7.
+        assert_eq!(Arc::strong_count(&p1), 7);
+    }
+
+    #[test]
+    fn pending_png_queue_enforces_dedup_metadata_and_mixed_sync_async_byte_bounds() {
+        let mk_key = |id: u8| PngEncodedCacheKey {
+            png_sha256: [id; 32],
+            png_len: 1024,
+            major: 1,
+            minor: 5,
+            hicolor: true,
+            apply_gamma: false,
+            compress_level: 9,
+        };
+        let mk_mixed = |id: u8, sync_bytes: usize| PendingPngCacheCapture {
+            key: mk_key(id),
+            width: 32,
+            height: 32,
+            bits_per_component: 8,
+            needs_group: true,
+            colorspace: PendingPngColorSpace::Rgb,
+            data_stream: PendingPngStream::Ready(Arc::from(vec![id; sync_bytes])),
+            data_filter: "/Filter /FlateDecode",
+            smask: Some((
+                PendingPngStream::Deferred(Arc::new(crate::pdf::worker::DeferredBody::default())),
+                "/Filter /FlateDecode",
+            )),
+        };
+
+        let sample = mk_mixed(1, 1000);
+        let one_cost = sample.accounted_bytes();
+        // Overhead includes metadata + deferred struct size beyond the 1000 sync bytes.
+        assert!(one_cost > 1000);
+
+        let mut queue = PendingPngQueue::new(4, one_cost * 2);
+        assert!(queue.push(sample));
+        // Duplicate key is rejected without consuming extra slots or bytes.
+        assert!(!queue.push(mk_mixed(1, 1000)));
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue.used_bytes(), one_cost);
+
+        // Oversized single entry is refused without evicting live pending entries.
+        assert!(!queue.push(mk_mixed(99, one_cost * 2)));
+        assert_eq!(queue.len(), 1);
+        assert!(queue.contains_key(&mk_key(1)));
+
+        // Pushing 2nd fills cap; pushing 3rd evicts FIFO oldest (key 1).
+        assert!(queue.push(mk_mixed(2, 1000)));
+        assert_eq!(queue.len(), 2);
+        assert_eq!(queue.used_bytes(), one_cost * 2);
+        assert!(queue.push(mk_mixed(3, 1000)));
+        assert_eq!(queue.len(), 2);
+        assert!(queue.used_bytes() <= one_cost * 2);
+        assert!(!queue.contains_key(&mk_key(1)));
+        assert!(queue.contains_key(&mk_key(2)));
+        assert!(queue.contains_key(&mk_key(3)));
+
+        let drained = queue.drain_all();
+        assert_eq!(drained.len(), 2);
+        assert_eq!(queue.len(), 0);
+        assert_eq!(queue.used_bytes(), 0);
     }
 }

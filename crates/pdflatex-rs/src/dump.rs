@@ -989,7 +989,7 @@ mod tests {
         vm.load_format(&path.to_string_lossy()).unwrap();
         assert!(!vm.pdf_workers.is_active());
         let expected = crate::pdf::worker::build_stream(&stream, b"", 6).unwrap();
-        assert_eq!(snapshot.object_body(stream_object), Some(expected.as_slice()));
+        assert_eq!(snapshot.object_body(stream_object).as_deref(), Some(expected.as_slice()));
         assert!(
             vm.pdf_doc.is_none(),
             "format load must drop runtime PDF state"

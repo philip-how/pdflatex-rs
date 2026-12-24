@@ -6297,3 +6297,369 @@ fn paired_release_early_edit_pdf_resource_cache_perf() {
     }
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn session_compression_and_png_cache_edit_invalidation_and_exact_parity() {
+    use std::io::Write;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("pdf-compression-png-cache");
+    std::fs::create_dir_all(&root).expect("root dir");
+
+    let push_chunk = |out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]| {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(data);
+        out.extend_from_slice(&crc.sum().to_be_bytes());
+    };
+    let make_rgba_png = |w: u32, h: u32, seed: u8| -> Vec<u8> {
+        let mut raw = Vec::new();
+        for y in 0..h {
+            raw.push(0); // filter None
+            for x in 0..w {
+                raw.push(((x as u8).wrapping_mul(7)).wrapping_add(seed));
+                raw.push(((y as u8).wrapping_mul(11)).wrapping_add(seed));
+                raw.push(((x ^ y) as u8).wrapping_add(seed));
+                raw.push(if (x + y) % 2 == 0 { 255 } else { 128 });
+            }
+        }
+        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        enc.write_all(&raw).unwrap();
+        let idat = enc.finish().unwrap();
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&w.to_be_bytes());
+        ihdr.extend_from_slice(&h.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]); // 8-bit RGBA (non-copy + SMask)
+        push_chunk(&mut png, b"IHDR", &ihdr);
+        push_chunk(&mut png, b"IDAT", &idat);
+        push_chunk(&mut png, b"IEND", &[]);
+        png
+    };
+    let make_indexed_png = |w: u32, h: u32| -> Vec<u8> {
+        let mut raw = Vec::new();
+        for y in 0..h {
+            raw.push(0);
+            for x in 0..w {
+                raw.push(((x + y) & 3) as u8);
+            }
+        }
+        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
+        enc.write_all(&raw).unwrap();
+        let idat = enc.finish().unwrap();
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&w.to_be_bytes());
+        ihdr.extend_from_slice(&h.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 3, 0, 0, 0]); // 8-bit Indexed (non-copy + palette object)
+        push_chunk(&mut png, b"IHDR", &ihdr);
+        let plte = [255, 0, 0, 0, 255, 0, 0, 0, 255, 200, 200, 0];
+        push_chunk(&mut png, b"PLTE", &plte);
+        push_chunk(&mut png, b"IDAT", &idat);
+        push_chunk(&mut png, b"IEND", &[]);
+        png
+    };
+
+    // Make the RGBA image large enough (>2048B decoded) to exercise async
+    // `PdfWorkPool` capture on pass 1 and cached reuse on pass 2.
+    std::fs::write(root.join("alpha.png"), make_rgba_png(48, 48, 13)).expect("write alpha.png");
+    std::fs::write(root.join("pal.png"), make_indexed_png(32, 32)).expect("write pal.png");
+
+    let profile = SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        observation: ObservationPolicy::FieldSensitive,
+        continuity: ContinuityPolicy::Disabled,
+        ..SessionProfile::default()
+    };
+    let session_cached = Session::new(&format, &root, profile.clone()).expect("cached session");
+    let mut session_uncached =
+        Session::new(&format, &root, profile.clone()).expect("uncached session");
+    session_uncached.disable_pdf_resource_cache_for_test();
+
+    let run_mem = |session: &Session, tex: &str| {
+        let req = CompileRequest {
+            source: SourceInput::Memory {
+                logical_path: "main.tex".into(),
+                bytes: tex.as_bytes().to_vec(),
+            },
+            job_name: Some("main".into()),
+        };
+        let mut attempt = session.start(req).expect("start");
+        let st = attempt.try_run().expect("run");
+        assert!(
+            !st.exit_failure,
+            "expected clean compile: {}",
+            String::from_utf8_lossy(&terminal(&attempt))
+        );
+        let artifacts = attempt.vm.host.attempt_layer_mut().expect("layer").artifact_bytes();
+        let term = terminal(&attempt);
+        attempt.discard();
+        (artifacts, term)
+    };
+
+    let doc = |rev: &str, level: i32| {
+        format!(
+            "\\documentclass{{article}}\n\
+             \\begin{{document}}\n\
+             \\pdfcompresslevel={level}\n\
+             Revision {rev}. \\pdfximage width 2in {{alpha.png}}\\pdfrefximage\\pdflastximage\n\
+             \\pdfximage width 1in {{pal.png}}\\pdfrefximage\\pdflastximage\n\
+             \\end{{document}}\n"
+        )
+    };
+
+    // Pass 1: primes deflate & PNG caches; exact parity vs uncached.
+    let (u1, tu1) = run_mem(&session_uncached, &doc("one", 9));
+    let (c1, tc1) = run_mem(&session_cached, &doc("one", 9));
+    assert_eq!(c1, u1, "pass 1 PDF/log/aux mismatch");
+    assert_eq!(tc1, tu1, "pass 1 terminal mismatch");
+    let (_, _, def_bytes1, png_bytes1) = session_cached.compression_cache_stats_for_test();
+    assert!(def_bytes1 > 0 && def_bytes1 <= crate::pdf::font::MAX_CACHED_DEFLATE_BYTES);
+    assert!(png_bytes1 > 0 && png_bytes1 <= crate::pdf::font::MAX_CACHED_PNG_BYTES);
+
+    // Pass 2: edit TeX body, keep both PNGs unchanged -> hits deflate + both PNG entries.
+    let (u2, tu2) = run_mem(&session_uncached, &doc("two", 9));
+    let (c2, tc2) = run_mem(&session_cached, &doc("two", 9));
+    assert_eq!(c2, u2, "pass 2 cached PDF/log/aux mismatch");
+    assert_eq!(tc2, tu2, "pass 2 terminal mismatch");
+    let (def_hits2, png_hits2, _, _) = session_cached.compression_cache_stats_for_test();
+    assert!(def_hits2 > 0, "expected deflate cache hits on pass 2, got {def_hits2}");
+    assert_eq!(png_hits2, 2, "expected both RGBA and indexed PNGs to hit cache");
+
+    // Pass 3: edit `alpha.png` on disk -> fresh read invalidates ONLY `alpha.png`.
+    std::fs::write(root.join("alpha.png"), make_rgba_png(48, 48, 99)).expect("update alpha.png");
+    let (u3, tu3) = run_mem(&session_uncached, &doc("two", 9));
+    let (c3, tc3) = run_mem(&session_cached, &doc("two", 9));
+    assert_eq!(c3, u3, "pass 3 edited PNG must match uncached byte-for-byte");
+    assert_eq!(tc3, tu3, "pass 3 terminal mismatch");
+    assert_ne!(c3, c2, "edited PNG must visibly change PDF bytes");
+    let (_, png_hits3, _, _) = session_cached.compression_cache_stats_for_test();
+    assert_eq!(
+        png_hits3,
+        png_hits2 + 1,
+        "edited alpha.png must miss while unchanged pal.png still hits"
+    );
+
+    // Pass 4: changing `\pdfcompresslevel=0` must miss level-9 cached streams and PNGs.
+    let (u4, tu4) = run_mem(&session_uncached, &doc("two", 0));
+    let (c4, tc4) = run_mem(&session_cached, &doc("two", 0));
+    assert_eq!(c4, u4, "pass 4 compress_level=0 must match uncached byte-for-byte");
+    assert_eq!(tc4, tu4, "pass 4 terminal mismatch");
+    assert_ne!(c4, c3, "compress_level=0 must produce different PDF bytes than level 9");
+    let (_, png_hits4, def_bytes4, png_bytes4) = session_cached.compression_cache_stats_for_test();
+    assert_eq!(png_hits4, png_hits3, "compress_level=0 must miss level-9 PNG entries");
+    assert!(def_bytes4 <= crate::pdf::font::MAX_CACHED_DEFLATE_BYTES);
+    assert!(png_bytes4 <= crate::pdf::font::MAX_CACHED_PNG_BYTES);
+
+    // Separate Session (separate job) starts completely empty: zero cross-job state.
+    let other_job = Session::new(&format, &root, profile).expect("other job session");
+    assert_eq!(other_job.compression_cache_stats_for_test(), (0, 0, 0, 0));
+    assert_eq!(session_uncached.compression_cache_stats_for_test(), (0, 0, 0, 0));
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn session_shared_compression_cache_isolates_per_session_maps_faces_and_subsets() {
+    use std::io::Write;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("pdf-compression-split-per-session");
+    std::fs::create_dir_all(&root).expect("root dir");
+
+    let push_chunk = |out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]| {
+        out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        out.extend_from_slice(kind);
+        out.extend_from_slice(data);
+        let mut crc = flate2::Crc::new();
+        crc.update(kind);
+        crc.update(data);
+        out.extend_from_slice(&crc.sum().to_be_bytes());
+    };
+    let make_rgba_png = |w: u32, h: u32| -> Vec<u8> {
+        let mut raw = Vec::new();
+        for y in 0..h {
+            raw.push(0);
+            for x in 0..w {
+                raw.push(((x * 5) & 0xff) as u8);
+                raw.push(((y * 9) & 0xff) as u8);
+                raw.push(((x ^ y) & 0xff) as u8);
+                raw.push(192);
+            }
+        }
+        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        enc.write_all(&raw).unwrap();
+        let idat = enc.finish().unwrap();
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&w.to_be_bytes());
+        ihdr.extend_from_slice(&h.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        push_chunk(&mut png, b"IHDR", &ihdr);
+        push_chunk(&mut png, b"IDAT", &idat);
+        push_chunk(&mut png, b"IEND", &[]);
+        png
+    };
+    // Oversized uncompressed payload (2500x2500x3 = 18.75 MiB > 16 MiB cap)
+    // compresses tiny on disk (solid RGB + alpha) so the test stays fast while
+    // exercising the pre-admission size gate when `\pdfcompresslevel=0`.
+    let make_oversized_rgba_png = |w: u32, h: u32| -> Vec<u8> {
+        let row = vec![0u8; 1 + (w as usize) * 4];
+        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        for _ in 0..h {
+            enc.write_all(&row).unwrap();
+        }
+        let idat = enc.finish().unwrap();
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&w.to_be_bytes());
+        ihdr.extend_from_slice(&h.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        push_chunk(&mut png, b"IHDR", &ihdr);
+        push_chunk(&mut png, b"IDAT", &idat);
+        push_chunk(&mut png, b"IEND", &[]);
+        png
+    };
+    std::fs::write(root.join("small.png"), make_rgba_png(40, 40)).expect("write small.png");
+    std::fs::write(root.join("huge.png"), make_oversized_rgba_png(2500, 2500))
+        .expect("write huge.png");
+
+    let profile = SessionProfile {
+        clock: ClockProfile::Fixed {
+            secs: 946_684_800,
+            micros: 0,
+        },
+        observation: ObservationPolicy::FieldSensitive,
+        continuity: ContinuityPolicy::Disabled,
+        ..SessionProfile::default()
+    };
+    let shared_compression = crate::pdf::font::PdfCompressionCache::new_handle();
+    let session_a = Session::new_with_compression_cache(
+        &format,
+        &root,
+        profile.clone(),
+        std::sync::Arc::clone(&shared_compression),
+    )
+    .expect("session_a");
+    let mut session_uncached =
+        Session::new(&format, &root, profile.clone()).expect("uncached session");
+    session_uncached.disable_pdf_resource_cache_for_test();
+
+    let run_mem = |session: &Session, tex: &str| {
+        let req = CompileRequest {
+            source: SourceInput::Memory {
+                logical_path: "main.tex".into(),
+                bytes: tex.as_bytes().to_vec(),
+            },
+            job_name: Some("main".into()),
+        };
+        let mut attempt = session.start(req).expect("start");
+        let st = attempt.try_run().expect("run");
+        assert!(
+            !st.exit_failure,
+            "expected clean compile: {}",
+            String::from_utf8_lossy(&terminal(&attempt))
+        );
+        let artifacts = attempt.vm.host.attempt_layer_mut().expect("layer").artifact_bytes();
+        let term = terminal(&attempt);
+        attempt.discard();
+        (artifacts, term)
+    };
+
+    let doc = |rev: &str| {
+        format!(
+            "\\documentclass{{article}}\n\
+             \\begin{{document}}\n\
+             \\pdfcompresslevel=9\n\
+             Rev {rev}. \\pdfximage width 1in {{small.png}}\\pdfrefximage\\pdflastximage\n\
+             \\pdfximage width 1in {{small.png}}\\pdfrefximage\\pdflastximage\n\
+             \\end{{document}}\n"
+        )
+    };
+
+    // Pass 1 on session_a primes per-session maps/faces/subsets AND shared compression/PNG cache.
+    let (u1, tu1) = run_mem(&session_uncached, &doc("ab"));
+    let (a1, ta1) = run_mem(&session_a, &doc("ab"));
+    assert_eq!(a1, u1);
+    assert_eq!(ta1, tu1);
+    assert_eq!(session_a.pdf_resource_cache_hits_for_test(), (0, 0, 0));
+
+    // Pass 2 on the SAME session_a (same glyph set, different text) still hits
+    // per-session map/face/subset caches as before.
+    let _ = run_mem(&session_a, &doc("ba"));
+    let (map_hits_a, face_hits_a, subset_hits_a) = session_a.pdf_resource_cache_hits_for_test();
+    assert!(
+        map_hits_a > 0 && face_hits_a > 0 && subset_hits_a > 0,
+        "within-session map/face/subset caching should remain active: ({map_hits_a}, {face_hits_a}, {subset_hits_a})"
+    );
+    let (def_hits_before, png_hits_before, _, _) = session_a.compression_cache_stats_for_test();
+
+    // Fresh rebuild creates a new Session sharing ONLY `shared_compression`.
+    drop(session_a);
+    let session_b = Session::new_with_compression_cache(
+        &format,
+        &root,
+        profile.clone(),
+        std::sync::Arc::clone(&shared_compression),
+    )
+    .expect("session_b");
+    let (u3, tu3) = run_mem(&session_uncached, &doc("b1"));
+    let (b1, tb1) = run_mem(&session_b, &doc("b1"));
+    assert_eq!(b1, u3, "rebuilt session must match uncached byte-for-byte");
+    assert_eq!(tb1, tu3);
+    assert_eq!(
+        session_b.pdf_resource_cache_hits_for_test(),
+        (0, 0, 0),
+        "maps, faces, and subsets must stay per-session across fresh rebuilds"
+    );
+    let (def_hits_after, png_hits_after, def_bytes, png_bytes) =
+        session_b.compression_cache_stats_for_test();
+    assert!(
+        def_hits_after > def_hits_before,
+        "shared compression cache must hit across fresh rebuilds"
+    );
+    assert_eq!(
+        png_hits_after,
+        png_hits_before + 2,
+        "both references to small.png must hit shared PNG cache across rebuild"
+    );
+    assert!(def_bytes <= crate::pdf::font::MAX_CACHED_DEFLATE_BYTES);
+    assert!(png_bytes <= crate::pdf::font::MAX_CACHED_PNG_BYTES);
+
+    // Pre-admission rejection for oversized uncompressed PNG (> 16 MiB cap).
+    let fresh_compression = crate::pdf::font::PdfCompressionCache::new_handle();
+    let session_huge = Session::new_with_compression_cache(
+        &format,
+        &root,
+        profile,
+        fresh_compression,
+    )
+    .expect("session_huge");
+    let huge_doc = "\\documentclass{article}\n\
+                    \\begin{document}\n\
+                    \\pdfcompresslevel=0\n\
+                    \\pdfximage width 1in {huge.png}\\pdfrefximage\\pdflastximage\n\
+                    \\end{document}\n";
+    let (uh, tuh) = run_mem(&session_uncached, huge_doc);
+    let (ch, tch) = run_mem(&session_huge, huge_doc);
+    assert_eq!(ch, uh, "oversized PNG must match uncached byte-for-byte");
+    assert_eq!(tch, tuh);
+    let (_, huge_png_hits, _, huge_png_bytes) = session_huge.compression_cache_stats_for_test();
+    assert_eq!(huge_png_hits, 0);
+    assert_eq!(
+        huge_png_bytes, 0,
+        "oversized (>16 MiB) PNG must be rejected before admission"
+    );
+
+    let _ = std::fs::remove_dir_all(&root);
+}

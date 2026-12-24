@@ -6,6 +6,8 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 
+use super::object::SharedStreamBody;
+
 const MIN_ASYNC_STREAM_BYTES: usize = 2048;
 const MAX_IN_FLIGHT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_QUEUED_JOBS: usize = 16;
@@ -13,13 +15,13 @@ const MAX_WORKERS: usize = 3;
 
 #[derive(Debug, Default)]
 pub(crate) struct DeferredBody {
-    value: OnceLock<Result<Vec<u8>, String>>,
+    value: OnceLock<Result<SharedStreamBody, String>>,
     completing: Mutex<()>,
     ready: Condvar,
 }
 
 impl DeferredBody {
-    pub(crate) fn as_bytes(&self) -> Result<&[u8], String> {
+    pub(crate) fn as_stream(&self) -> Result<&SharedStreamBody, String> {
         let value = match self.value.get() {
             Some(value) => value,
             None => {
@@ -32,26 +34,55 @@ impl DeferredBody {
                 }
             }
         };
-        value.as_deref().map_err(Clone::clone)
+        value.as_ref().map_err(Clone::clone)
     }
 
-    fn complete(&self, result: Result<Vec<u8>, String>) {
+    /// Non-blocking payload length check when the worker has already finished.
+    pub(crate) fn try_payload_len(&self) -> Option<usize> {
+        self.value
+            .get()
+            .and_then(|res| res.as_ref().ok().map(|s| s.payload_len()))
+    }
+
+    /// Shared immutable payload handle once completed (zero payload copy).
+    pub(crate) fn payload_arc(&self) -> Option<Arc<[u8]>> {
+        self.as_stream().ok().map(|s| s.payload_arc())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn to_vec(&self) -> Result<Vec<u8>, String> {
+        self.as_stream().map(SharedStreamBody::to_vec)
+    }
+
+    fn complete(&self, result: Result<SharedStreamBody, String>) {
         let _lock = self.completing.lock().unwrap_or_else(|e| e.into_inner());
         let _ = self.value.set(result);
         self.ready.notify_all();
     }
 }
 
-pub(crate) fn build_stream(data: &[u8], header: &[u8], level: i32) -> Result<Vec<u8>, String> {
+pub(crate) fn build_stream_shared(
+    data: Cow<'_, [u8]>,
+    header: &[u8],
+    level: i32,
+) -> Result<SharedStreamBody, String> {
     if level <= 0 {
-        return Ok(super::stream_body_with_header(data, "", header));
+        let payload: Arc<[u8]> = Arc::from(data.into_owned());
+        return Ok(SharedStreamBody::new(header, "", payload));
     }
-    let payload = super::deflate_bytes(data, level)?;
-    Ok(super::stream_body_with_header(
-        &payload,
-        "/Filter /FlateDecode",
+    let compressed = super::deflate_bytes(&data, level)?;
+    drop(data);
+    let payload: Arc<[u8]> = Arc::from(compressed);
+    Ok(SharedStreamBody::new(
         header,
+        "/Filter /FlateDecode",
+        payload,
     ))
+}
+
+#[cfg(test)]
+pub(crate) fn build_stream(data: &[u8], header: &[u8], level: i32) -> Result<Vec<u8>, String> {
+    build_stream_shared(Cow::Borrowed(data), header, level).map(|s| s.to_vec())
 }
 
 struct Job {
@@ -60,6 +91,10 @@ struct Job {
     level: i32,
     bytes: usize,
     body: Arc<DeferredBody>,
+    cache_store: Option<(
+        super::font::PdfCompressionCacheHandle,
+        super::font::DeflateStreamCacheKey,
+    )>,
     #[cfg(test)]
     test_panic: bool,
 }
@@ -139,6 +174,7 @@ impl Shared {
             level,
             bytes,
             body,
+            cache_store,
             #[cfg(test)]
             test_panic,
         } = job;
@@ -151,19 +187,38 @@ impl Shared {
         // A dropped object store has no consumer for this stream. Snapshot
         // and preview clones keep their own references to the result.
         if Arc::strong_count(&guard.body) > 1 {
-            let result = std::panic::catch_unwind(|| {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
                 #[cfg(test)]
                 if test_panic {
                     panic!("injected PDF worker panic");
                 }
-                build_stream(&input, &header, level)
-            })
+                if level <= 0 {
+                    let payload: Arc<[u8]> = Arc::from(input);
+                    return Ok(SharedStreamBody::new(&header, "", payload));
+                }
+                let compressed = super::deflate_bytes(&input, level)?;
+                drop(input);
+                let payload: Arc<[u8]> = Arc::from(compressed);
+                if let Some((cache, key)) = cache_store {
+                    if super::font::deflate_payload_fits_cache(payload.len()) {
+                        if let Ok(mut guard) = cache.lock() {
+                            guard.insert_deflate_stream(key, Arc::clone(&payload));
+                        }
+                    }
+                }
+                Ok(SharedStreamBody::new(
+                    &header,
+                    "/Filter /FlateDecode",
+                    payload,
+                ))
+            }))
             .unwrap_or_else(|_| Err("PDF stream compression panicked".into()));
             guard.body.complete(result);
             guard.completed = true;
+        } else {
+            drop(input);
+            drop(header);
         }
-        drop(input);
-        drop(header);
         drop(guard);
     }
 
@@ -225,11 +280,25 @@ impl PdfWorkPool {
         self.runtime.get().is_some_and(Option::is_some)
     }
 
+    #[cfg(test)]
     pub(crate) fn try_submit<'a>(
         &self,
         input: Cow<'a, [u8]>,
         header: Vec<u8>,
         level: i32,
+    ) -> Result<Arc<DeferredBody>, (Cow<'a, [u8]>, Vec<u8>)> {
+        self.try_submit_cached(input, header, level, None)
+    }
+
+    pub(crate) fn try_submit_cached<'a>(
+        &self,
+        input: Cow<'a, [u8]>,
+        header: Vec<u8>,
+        level: i32,
+        cache_store: Option<(
+            super::font::PdfCompressionCacheHandle,
+            super::font::DeflateStreamCacheKey,
+        )>,
     ) -> Result<Arc<DeferredBody>, (Cow<'a, [u8]>, Vec<u8>)> {
         if level <= 0 || input.len() < MIN_ASYNC_STREAM_BYTES {
             return Err((input, header));
@@ -275,6 +344,7 @@ impl PdfWorkPool {
             level,
             bytes,
             body: Arc::clone(&body),
+            cache_store,
             #[cfg(test)]
             test_panic: false,
         });
@@ -339,6 +409,7 @@ impl PdfWorkPool {
             level: 6,
             bytes,
             body: Arc::clone(&body),
+            cache_store: None,
             test_panic: true,
         });
         queue.in_flight_bytes = queue.in_flight_bytes.saturating_add(bytes);
@@ -405,7 +476,7 @@ mod tests {
         let expected = build_stream(&data, b"", 6).unwrap();
         let deferred = pool.try_submit(Cow::Owned(data), Vec::new(), 6).unwrap();
         drop(pool);
-        assert_eq!(deferred.as_bytes().unwrap(), expected);
+        assert_eq!(deferred.to_vec().unwrap(), expected);
     }
 
     #[test]
@@ -435,9 +506,9 @@ mod tests {
             .try_submit(Cow::Owned(ok_data), Vec::new(), 6)
             .unwrap();
 
-        let err = panicking.as_bytes().unwrap_err();
+        let err = panicking.to_vec().unwrap_err();
         assert!(err.contains("panicked"), "unexpected error: {err}");
-        assert_eq!(follower.as_bytes().unwrap(), expected);
+        assert_eq!(follower.to_vec().unwrap(), expected);
 
         // Wait until worker finishes decrementing in_flight_bytes.
         drop(pool);
@@ -469,13 +540,13 @@ mod tests {
         let panicking = pool
             .try_submit_panicking(vec![b'x'; MIN_ASYNC_STREAM_BYTES * 2])
             .unwrap();
-        assert!(panicking.as_bytes().is_err());
+        assert!(panicking.to_vec().is_err());
         // Submit a follow-up job and wait for it so the worker has definitely
         // looped back and released the first job's byte budget.
         let ok = pool
             .try_submit(Cow::Owned(vec![b'y'; MIN_ASYNC_STREAM_BYTES]), Vec::new(), 6)
             .unwrap();
-        assert!(ok.as_bytes().is_ok());
+        assert!(ok.to_vec().is_ok());
         // Wait for worker to go idle / decrement in_flight_bytes.
         let mut settled = false;
         for _ in 0..200 {
@@ -557,6 +628,7 @@ mod tests {
                 None,
                 false,
                 pool,
+                None,
             )
             .unwrap();
             let preview_clone = objects.clone_for_preview_finalization();
@@ -564,7 +636,7 @@ mod tests {
             let stream_bytes = preview_clone
                 .object_body(sel.stream_object)
                 .unwrap()
-                .to_vec();
+                .into_owned();
             let mut font_cache = crate::pdf::font::FontCache::default();
             let font_attrs = crate::pdf::font_attr::FontAttrStore::default();
             let map = crate::tounicode::GlyphToUnicode::new();

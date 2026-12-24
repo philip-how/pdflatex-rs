@@ -366,6 +366,23 @@ impl Session {
         Self::new_with_env_overrides(format_path, cwd, profile, Vec::new())
     }
 
+    /// Create a session with fresh per-session font/map caches backed by a
+    /// shared strictly byte-bounded job-local `PdfCompressionCacheHandle`
+    /// (owned by one single-document `--watch` `PreviewRunner` across its own
+    /// fresh rebuilds).
+    pub(crate) fn new_with_compression_cache(
+        format_path: &Path,
+        cwd: &Path,
+        profile: SessionProfile,
+        pdf_compression: crate::pdf::font::PdfCompressionCacheHandle,
+    ) -> Result<Session, SessionError> {
+        let mut session = Self::new_with_env_overrides(format_path, cwd, profile, Vec::new())?;
+        session.pdf_resources = Some(
+            crate::pdf::font::PdfResourceCache::new_handle_with_compression(pdf_compression),
+        );
+        Ok(session)
+    }
+
     /// Explicit captured-environment extension used by tests and future
     /// callers that already own the launch environment.  Overrides are applied
     /// to the process environment once, then never re-read by the session.
@@ -552,6 +569,14 @@ impl Session {
             .as_ref()
             .and_then(|h| h.lock().ok().map(|c| c.hit_counts()))
             .unwrap_or((0, 0, 0))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn compression_cache_stats_for_test(&self) -> (usize, usize, usize, usize) {
+        self.pdf_resources
+            .as_ref()
+            .and_then(|h| h.lock().ok().map(|c| c.compression_cache_stats()))
+            .unwrap_or((0, 0, 0, 0))
     }
 
     pub(crate) fn format(&self) -> &FormatBaseline {

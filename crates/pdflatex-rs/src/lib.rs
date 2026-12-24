@@ -916,6 +916,10 @@ pub struct Vm {
     /// Runtime PDF output.  Object bytes, pages and configured fixed
     /// settings are never part of a format snapshot (design §4.2).
     pub(crate) pdf_doc: Option<crate::pdf::PdfDocument>,
+    /// Strictly bounded queue of deferred non-copy PNG stream payloads waiting
+    /// on `pdf_workers` for insertion into the session's `PdfResourceCache`
+    /// once `finish_pdf` completes.  Runtime-only; never serialized or cloned.
+    pub(crate) pending_png_cache: crate::pdf::font::PendingPngQueue,
     /// Runtime Type 1 faces/map, rebuilt after format load.  Never serialized.
     pub(crate) pdf_font_cache: crate::pdf::font::FontCache,
     /// pdfTeX `pdf_font_attr`/`pdf_font_nobuiltin_tounicode` C arrays
@@ -1332,6 +1336,7 @@ impl Vm {
             param_scan_arg_start: 0,
             param_scan_open_brace: Token::none(),
             pdf_doc: None,
+            pending_png_cache: crate::pdf::font::PendingPngQueue::default(),
             pdf_font_cache: crate::pdf::font::FontCache::default(),
             pdf_font_attrs: crate::pdf::font_attr::FontAttrStore::default(),
             pdf_vf: crate::pdf::vf::VfStore::default(),
@@ -2316,6 +2321,18 @@ impl Vm {
             Some(&self.pdf_workers),
         ) {
             Ok(finished) => {
+                let pending_pngs = self.pending_png_cache.drain_all();
+                if !pending_pngs.is_empty() {
+                    if let Some(handle) = self.host.pdf_resource_cache() {
+                        if let Ok(mut cache) = handle.lock() {
+                            for capture in pending_pngs {
+                                if let Some((key, encoded)) = capture.resolve() {
+                                    cache.insert_png_encoded(key, encoded);
+                                }
+                            }
+                        }
+                    }
+                }
                 if let Err(error) = self
                     .host
                     .publish_pdf(&finished.output_name, &finished.bytes)
@@ -2327,6 +2344,7 @@ impl Vm {
                 }
             }
             Err(e) => {
+                self.pending_png_cache.clear();
                 self.print_nl("");
                 self.print_str("pdflatex-rs: ");
                 self.print_str(&e);

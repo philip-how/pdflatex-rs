@@ -424,7 +424,7 @@ fn font_cache_and_object_store_partial_clones_isolate_owner() {
         "preview object store must omit named destinations"
     );
     assert_eq!(
-        preview_objects.object_body(page),
+        preview_objects.object_body(page).as_deref(),
         Some(b"<< /Type /Page >>".as_slice())
     );
     assert!(!preview_objects.object_used(pages));

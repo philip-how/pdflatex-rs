@@ -2057,6 +2057,11 @@ pub(crate) struct PreviewRunner {
     config: PreviewConfig,
     raster_backend: CachedPreviewRasterBackend,
     png_deflate: PngDeflateCache,
+    /// Strictly job-local, byte-bounded deterministic compression and PNG
+    /// payload cache owned by this single-document runner so fresh rebuilds
+    /// of the same job reuse compressed streams and decoded PNGs without
+    /// retaining per-session font maps/faces/subsets or cross-job state.
+    pdf_compression: crate::pdf::font::PdfCompressionCacheHandle,
     warm: Option<WarmDocState>,
     watched_deps: BTreeSet<PathBuf>,
     last_attempt_facts: AttemptWatchFacts,
@@ -2101,6 +2106,7 @@ impl PreviewRunner {
             config,
             raster_backend: CachedPreviewRasterBackend::new_compact(backend),
             png_deflate: PngDeflateCache::new(),
+            pdf_compression: crate::pdf::font::PdfCompressionCache::new_handle(),
             warm: None,
             watched_deps,
             last_attempt_facts: AttemptWatchFacts::default(),
@@ -2852,8 +2858,13 @@ impl PreviewRunner {
             observation: ObservationPolicy::FieldSensitive,
             continuity: ContinuityPolicy::Enabled,
         };
-        let session = Session::new(&self.config.format_path, &self.config.cwd, profile)
-            .map_err(|err| PreviewRunError::Session(err.to_string()))?;
+        let session = Session::new_with_compression_cache(
+            &self.config.format_path,
+            &self.config.cwd,
+            profile,
+            Arc::clone(&self.pdf_compression),
+        )
+        .map_err(|err| PreviewRunError::Session(err.to_string()))?;
 
         let try_end_preamble = self.config.aux_path().is_file();
         let fresh = match run_fresh_to_target(&session, &self.config, try_end_preamble) {
@@ -2877,8 +2888,13 @@ impl PreviewRunner {
                     observation: ObservationPolicy::FieldSensitive,
                     continuity: ContinuityPolicy::Enabled,
                 };
-                let session2 = Session::new(&self.config.format_path, &self.config.cwd, profile2)
-                    .map_err(|err| PreviewRunError::Session(err.to_string()))?;
+                let session2 = Session::new_with_compression_cache(
+                    &self.config.format_path,
+                    &self.config.cwd,
+                    profile2,
+                    Arc::clone(&self.pdf_compression),
+                )
+                .map_err(|err| PreviewRunError::Session(err.to_string()))?;
                 return self.finish_fresh_session(session2, rev, t_total, rebuild_reason, false);
             }
             FreshRunOutcome::Error {

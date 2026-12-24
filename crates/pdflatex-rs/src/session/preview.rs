@@ -2056,7 +2056,7 @@ impl CompileAttempt {
             )));
         }
 
-        let content_id = page_indirect_ref(page_body, b"/Contents").ok_or_else(|| {
+        let content_id = page_indirect_ref(&page_body, b"/Contents").ok_or_else(|| {
             PreviewExportError::NonFrozenPage(
                 "selected page /Contents indirect reference is missing".into(),
             )
@@ -2067,7 +2067,7 @@ impl CompileAttempt {
                 content_id.0
             )));
         }
-        let resources_id = page_indirect_ref(page_body, b"/Resources").ok_or_else(|| {
+        let resources_id = page_indirect_ref(&page_body, b"/Resources").ok_or_else(|| {
             PreviewExportError::NonFrozenPage(
                 "selected page /Resources indirect reference is missing".into(),
             )
@@ -2078,14 +2078,14 @@ impl CompileAttempt {
                 resources_id.0
             )));
         }
-        let parent_refs = all_page_indirect_refs(page_body, b"/Parent");
+        let parent_refs = all_page_indirect_refs(&page_body, b"/Parent");
         if parent_refs.as_slice() != [selection.parent_object] {
             return Err(PreviewExportError::NonFrozenPage(format!(
                 "selected page /Parent references {:?} do not match expected {}",
                 parent_refs, selection.parent_object.0
             )));
         }
-        if !body_has_key(page_body, b"/MediaBox") {
+        if !body_has_key(&page_body, b"/MediaBox") {
             return Err(PreviewExportError::UnsupportedSemantics(
                 "selected page dictionary has no explicit /MediaBox (inherited page box unsupported)".into(),
             ));
@@ -2093,7 +2093,7 @@ impl CompileAttempt {
         let viewport_size_bp = if selection.has_custom_attrs {
             None
         } else {
-            generated_media_box_whole_points(page_body)
+            generated_media_box_whole_points(&page_body)
         };
 
         let merged_font_attrs = self

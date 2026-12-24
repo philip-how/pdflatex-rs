@@ -698,6 +698,7 @@ impl PdfDocument {
             page_group,
             false,
             None,
+            None,
         )
     }
 
@@ -721,8 +722,15 @@ impl PdfDocument {
         page_group: Option<PdfObjId>,
         content_monochrome_only: bool,
         pool: Option<&worker::PdfWorkPool>,
+        resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<PdfObjId, String> {
-        let body = object::ObjectBody::stream(Cow::Owned(content), Vec::new(), self.config.compress_level, pool)?;
+        let body = object::ObjectBody::stream_with_cache(
+            Cow::Owned(content),
+            Vec::new(),
+            self.config.compress_level,
+            pool,
+            resource_cache,
+        )?;
         objects.put_standalone_body(build.stream, body);
 
         // `pdf_begin_dict(pdf_last_page, 1)` happens before
@@ -1044,11 +1052,12 @@ impl PdfDocument {
                 && !font_attrs.nobuiltin(crate::ids::FontId(font.canonical))
             {
                 let cmap = font::write_tounicode(face_encoding, tfm_name, enc_file, map);
-                let body = object::ObjectBody::stream(
+                let body = object::ObjectBody::stream_with_cache(
                     Cow::Owned(cmap.into_bytes()),
                     Vec::new(),
                     compress,
                     tounicode_pool,
+                    resource_cache,
                 )?;
                 let id = objects.reserve(PdfObjectKind::Other);
                 objects.put_standalone_body(id, body);
@@ -1444,7 +1453,7 @@ impl PdfDocument {
             Some(objects.add_level(PdfObjectKind::Other, body, 3))
         };
 
-        objects.finish_with_pool(
+        objects.finish_with_pool_and_cache(
             catalog,
             info,
             metadata.trailer_toks.as_deref(),
@@ -1452,6 +1461,7 @@ impl PdfDocument {
             self.config.major_version,
             self.config.minor_version,
             pool,
+            resource_cache,
         )
     }
 
@@ -1936,7 +1946,7 @@ mod tests {
         let stream = objects
             .bodies()
             .find(|b| b.starts_with(b"<<\n/Length"))
-            .map(|b| String::from_utf8_lossy(b).into_owned())
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
             .unwrap();
         assert!(!stream.contains("/FlateDecode"));
     }

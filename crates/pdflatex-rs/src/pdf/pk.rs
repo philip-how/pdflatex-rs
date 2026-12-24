@@ -992,7 +992,8 @@ mod tests {
         let used: BTreeSet<u8> = [49u8, 65u8].into_iter().collect();
         write_type3_font(&mut objects, font_obj, 128, &info, &pk, &used, 4, 0, None).unwrap();
 
-        let font_dict = String::from_utf8_lossy(objects.object_body(font_obj).unwrap());
+        let font_dict_bytes = objects.object_body(font_obj).unwrap();
+        let font_dict = String::from_utf8_lossy(&font_dict_bytes);
         assert!(font_dict.contains("/Subtype /Type3\n"), "{font_dict}");
         assert!(font_dict.contains("/Name /F128\n"), "{font_dict}");
         assert!(
