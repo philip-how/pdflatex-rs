@@ -936,23 +936,35 @@ impl SessionSnapshot {
     }
 }
 
+#[inline]
+pub(super) fn matches_aux_display(display: &str, job_name: &str) -> bool {
+    if job_name.is_empty() {
+        return false;
+    }
+    let Some(stem) = display.strip_suffix(".aux") else {
+        return false;
+    };
+    let Some(prefix) = stem.strip_suffix(job_name) else {
+        return false;
+    };
+    prefix.is_empty() || prefix.ends_with('/')
+}
+
 fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
     match boundary {
         SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
         SnapshotBoundary::AfterShippedPages(target) => vm.total_pages >= target.get(),
         SnapshotBoundary::EndPreamble => {
-            if vm.job_name.is_empty() || vm.total_pages != 0 {
+            if vm.total_pages != 0
+                || vm.job_name.is_empty()
+                || !matches!(vm.cur_input().name, InputName::File(0))
+            {
                 return false;
             }
-            let aux_name = format!("{}.aux", vm.job_name);
-            let aux_eof = vm.files.iter().enumerate().any(|(fid, file)| {
-                (file.display == aux_name || file.display.ends_with(&format!("/{aux_name}")))
+            vm.files.iter().enumerate().any(|(fid, file)| {
+                matches_aux_display(&file.display, &vm.job_name)
                     && file.next >= vm.state.file_lines(fid).len()
-            });
-            if !aux_eof {
-                return false;
-            }
-            matches!(vm.cur_input().name, InputName::File(0))
+            })
         }
     }
 }

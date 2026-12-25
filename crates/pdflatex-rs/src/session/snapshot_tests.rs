@@ -1417,3 +1417,69 @@ fn state_freeze_shared_files_reuses_arcs_across_generations() {
     assert!(state.files[2].lines.is_empty());
     assert_eq!(state.files[3].lines, vec![b"b0".to_vec()]);
 }
+
+#[test]
+fn end_preamble_aux_display_matcher_matches_reference_predicate() {
+    let jobs = [
+        "main",
+        "paper-1",
+        "a.b",
+        "aux",
+        "dir/main",
+        "a/b/c",
+        "/abs/main",
+        "./main",
+        "../rel/main",
+        "",
+    ];
+    let displays = [
+        "main.aux",
+        "./main.aux",
+        "/tmp/dir/main.aux",
+        "sub/dir/main.aux",
+        "othermain.aux",
+        "x_main.aux",
+        "main.aux.bak",
+        "main.tex",
+        ".aux",
+        "/.aux",
+        "paper-1.aux",
+        "./paper-1.aux",
+        "a.b.aux",
+        "/x/a.b.aux",
+        "aux.aux",
+        "/aux.aux",
+        "notaux.aux",
+        "dir/main.aux",
+        "./dir/main.aux",
+        "/abs/dir/main.aux",
+        "otherdir/main.aux",
+        "a/b/c.aux",
+        "sub/a/b/c.aux",
+        "/sub/a/b/c.aux",
+        "xa/b/c.aux",
+        "/abs/main.aux",
+        "//abs/main.aux",
+        "x/abs/main.aux",
+        "x//abs/main.aux",
+        "foo/./main.aux",
+        "x./main.aux",
+        "../rel/main.aux",
+        "/work/../rel/main.aux",
+        "x../rel/main.aux",
+        "",
+    ];
+    for job in jobs {
+        let aux_name = format!("{job}.aux");
+        let slash_aux = format!("/{aux_name}");
+        for display in displays {
+            let expected =
+                !job.is_empty() && (display == aux_name || display.ends_with(&slash_aux));
+            assert_eq!(
+                super::snapshot::matches_aux_display(display, job),
+                expected,
+                "mismatch for display={display:?} job={job:?}"
+            );
+        }
+    }
+}
