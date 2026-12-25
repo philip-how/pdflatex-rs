@@ -1855,3 +1855,385 @@ fn preview_cli_page_only_verifies_catalog_tail_and_preserves_catalog_free_proper
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_watch_microtype_cfg_warm_reuse_shadow_override_and_unreceipted_rebuild() {
+    let Some(fmt) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        eprintln!("skipping preview_cli microtype cfg watch test: pdftoppm missing");
+        return;
+    }
+
+    let root = scratch_dir("watch-microtype-cfg");
+    let worker = resolve_worker();
+
+    let spawn_watch = |doc_dir: &Path,
+                       out_png: &Path,
+                       page_only: bool,
+                       use_worker: bool,
+                       extra_env: Option<(&str, String)>| {
+        let mut cmd = Command::new(pdflatex_rs_bin());
+        cmd.current_dir(doc_dir).args(["preview", "--watch"]);
+        if page_only {
+            cmd.arg("--page-only");
+        }
+        cmd.args([
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "2",
+            "--dpi",
+            "120",
+            "--no-shell-escape",
+            "--output",
+            out_png.to_str().unwrap(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+        if use_worker {
+            if let Some(ref w) = worker {
+                cmd.args(["--worker", w.to_str().unwrap()]);
+            }
+        }
+        if let Some((k, v)) = extra_env {
+            cmd.env(k, v);
+        }
+        cmd.arg("main.tex");
+        let mut child = cmd.spawn().expect("spawn preview --watch");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let guard = ChildGuard::new(child);
+        let (tx, rx) = mpsc::channel::<String>();
+        let reader = std::thread::spawn(move || {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        (guard, rx, reader)
+    };
+    let recv = |rx: &mpsc::Receiver<String>, label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for {label}: {e}"))
+    };
+    let stop_watch = |mut guard: ChildGuard, reader: std::thread::JoinHandle<()>| {
+        let pid = guard.id() as libc::pid_t;
+        let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+        assert_eq!(rc, 0, "SIGTERM failed");
+        let status = guard.wait_timeout(Duration::from_secs(5));
+        assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+        let _ = reader.join();
+    };
+
+    // Build a minimal document with `\usepackage{times}` + `\usepackage{microtype}`
+    // where `mt-cmr.cfg` loads lazily on page 1 (after EndPreamble) via math mode,
+    // and page 1 ships out inside `\input{body}` so main-file edits resume from EndPreamble
+    // (mirroring `attention` and `2502.00641v1`).
+    let main_v0 = "\
+\\documentclass{article}
+\\usepackage{times}
+\\usepackage{microtype}
+\\begin{document}
+Intro line.
+\\input{body}
+Tail marker V0.
+\\end{document}
+";
+    let body_tex = "Body with math $x^2 + y^2 = z^2$ to load mt-cmr.cfg lazily.\n\\clearpage\nPage two.\n";
+
+    // 1. Test warm reuse in complete + page-only modes (with worker when available,
+    //    and without worker) AND local shadow create / edit / delete recovery!
+    let mut configs: Vec<(&str, bool, bool)> = vec![
+        ("complete-noworker", false, false),
+        ("pageonly-noworker", true, false),
+    ];
+    if worker.is_some() {
+        configs.push(("complete-worker", false, true));
+        configs.push(("pageonly-worker", true, true));
+    }
+
+    // A directory with the same name cannot override the installed file.
+    for page_only in [false, true] {
+        let dir = root.join(format!("cfg-directory-{page_only}"));
+        std::fs::create_dir_all(dir.join("mt-cmr.cfg")).unwrap();
+        std::fs::write(dir.join("main.tex"), main_v0).unwrap();
+        std::fs::write(dir.join("body.tex"), body_tex).unwrap();
+        let out = root.join(format!("cfg-directory-{page_only}.png"));
+        let (guard, rx, reader) = spawn_watch(&dir, &out, page_only, false, None);
+        let first = recv(&rx, "cfg directory");
+        assert!(first.starts_with("ok rev=1 "), "{first}");
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(500)),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        std::fs::write(dir.join("main.tex"), main_v0.replace("V0", "V1")).unwrap();
+        let second = recv(&rx, "cfg directory after edit");
+        assert!(second.starts_with("ok rev=2 "), "{second}");
+        std::fs::write(dir.join("mt-cmr.cfg/ignored"), "ignored").unwrap();
+        assert!(matches!(
+            rx.recv_timeout(Duration::from_millis(500)),
+            Err(mpsc::RecvTimeoutError::Timeout)
+        ));
+        stop_watch(guard, reader);
+    }
+
+    for (tag, page_only, use_worker) in configs {
+        let dir = root.join(tag);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("main.tex"), main_v0).unwrap();
+        std::fs::write(dir.join("body.tex"), body_tex).unwrap();
+        // Converge aux once so EndPreamble is captured on rev=1.
+        let seed = Command::new(pdflatex_rs_bin())
+            .current_dir(&dir)
+            .args([
+                &format!("-fmt={}", fmt.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("seed microtype doc");
+        assert!(
+            seed.status.success(),
+            "seed failed for {tag}: {}",
+            String::from_utf8_lossy(&seed.stderr)
+        );
+
+        let out_png = root.join(format!("{tag}.png"));
+        let (guard, rx, reader) = spawn_watch(&dir, &out_png, page_only, use_worker, None);
+        let l1 = recv(&rx, &format!("{tag} rev1"));
+        assert!(l1.starts_with("ok rev=1 mode=fresh page=2 "), "{tag}: {l1}");
+        let pdf_v0 = std::fs::read(dir.join("main.pdf")).unwrap();
+
+        // Rev 2: warm edit on main.tex -> resumes from EndPreamble and loads mt-cmr.cfg
+        // via bounded late receipt without UnreceiptedExternalLookup failure!
+        let main_v1 = main_v0.replace("Tail marker V0.", "Tail marker V1.");
+        std::fs::write(dir.join("main.tex"), &main_v1).unwrap();
+        let l2 = recv(&rx, &format!("{tag} rev2 warm edit"));
+        if page_only {
+            assert!(
+                l2.starts_with("ok rev=2 mode=page-only page=2 checkpoint=preamble ")
+                    && l2.contains("commit=skipped"),
+                "{tag}: expected warm page-only reuse from EndPreamble, got: {l2}"
+            );
+            assert_eq!(
+                std::fs::read(dir.join("main.pdf")).unwrap(),
+                pdf_v0,
+                "{tag}: page-only warm edit must perform zero durable PDF writes"
+            );
+        } else {
+            assert!(
+                l2.starts_with("ok rev=2 mode=fast-refresh page=2 checkpoint=preamble ")
+                    || l2.starts_with("ok rev=2 mode=fast page=2 checkpoint=preamble "),
+                "{tag}: expected warm fast reuse from EndPreamble, got: {l2}"
+            );
+        }
+
+        // Verify rev 2 PNG (and durable PDF in complete mode) against a clean one-shot oracle.
+        let ora_dir = root.join(format!("{tag}-ora-v1"));
+        std::fs::create_dir_all(&ora_dir).unwrap();
+        std::fs::write(ora_dir.join("main.tex"), &main_v1).unwrap();
+        std::fs::write(ora_dir.join("body.tex"), body_tex).unwrap();
+        std::fs::copy(dir.join("main.aux"), ora_dir.join("main.aux")).unwrap();
+        let ora = Command::new(pdflatex_rs_bin())
+            .current_dir(&ora_dir)
+            .args([
+                &format!("-fmt={}", fmt.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("oracle v1");
+        assert!(ora.status.success(), "{tag} oracle v1 failed");
+        assert_png_matches_pdf_page(
+            &out_png,
+            &ora_dir.join("main.pdf"),
+            2,
+            120,
+            use_worker,
+            &format!("{tag} rev2"),
+        );
+
+        // Rev 3: create local `mt-cmr.cfg` shadow right in cwd (without touching main.tex!) ->
+        // watch wakes up and rebuilds fresh using the local shadow.
+        std::fs::write(
+            dir.join("mt-cmr.cfg"),
+            "\\ProvidesFile{mt-cmr.cfg}[2026/01/01 local shadow v1]\n\\typeout{LOCAL_MT_CMR_V1}\n",
+        )
+        .unwrap();
+        let l3 = recv(&rx, &format!("{tag} rev3 local shadow create"));
+        assert!(
+            l3.starts_with("ok rev=3 mode=rebuild page=2 reason=dependency-changed "),
+            "{tag}: local mt-cmr.cfg shadow must trigger dependency-changed rebuild, got: {l3}"
+        );
+        assert!(
+            std::fs::read_to_string(dir.join("main.log"))
+                .unwrap()
+                .contains("LOCAL_MT_CMR_V1"),
+            "{tag}: rebuild must load local mt-cmr.cfg v1"
+        );
+
+        // Rev 4: edit local `mt-cmr.cfg` -> rebuilds fresh with v2.
+        std::fs::write(
+            dir.join("mt-cmr.cfg"),
+            "\\ProvidesFile{mt-cmr.cfg}[2026/01/01 local shadow v2]\n\\typeout{LOCAL_MT_CMR_V2}\n",
+        )
+        .unwrap();
+        let l4 = recv(&rx, &format!("{tag} rev4 local shadow edit"));
+        assert!(
+            l4.starts_with("ok rev=4 mode=rebuild page=2 reason=dependency-changed "),
+            "{tag}: edited local mt-cmr.cfg must trigger rebuild, got: {l4}"
+        );
+        assert!(
+            std::fs::read_to_string(dir.join("main.log"))
+                .unwrap()
+                .contains("LOCAL_MT_CMR_V2"),
+            "{tag}: rebuild must load local mt-cmr.cfg v2"
+        );
+
+        // Rev 5: delete local `mt-cmr.cfg` -> rebuilds fresh falling back to TEXMF mt-cmr.cfg.
+        std::fs::remove_file(dir.join("mt-cmr.cfg")).unwrap();
+        let l5 = recv(&rx, &format!("{tag} rev5 local shadow delete"));
+        assert!(
+            l5.starts_with("ok rev=5 mode=rebuild page=2 reason=dependency-changed "),
+            "{tag}: deleted local mt-cmr.cfg must trigger rebuild, got: {l5}"
+        );
+        let log5 = std::fs::read_to_string(dir.join("main.log")).unwrap();
+        assert!(
+            !log5.contains("LOCAL_MT_CMR_"),
+            "{tag}: deleting local mt-cmr.cfg must fall back to TEXMF"
+        );
+        assert_png_matches_pdf_page(
+            &out_png,
+            &ora_dir.join("main.pdf"),
+            2,
+            120,
+            use_worker,
+            &format!("{tag} rev5 fallback"),
+        );
+
+        // Rev 6: genuine unsupported late external `\input{../ext/extra.tex}` ->
+        // must NOT get stuck on tail-commit error; triggers bounded fresh rebuild (`reason=nonadmissible`).
+        let ext_dir = root.join(format!("{tag}-ext"));
+        std::fs::create_dir_all(&ext_dir).unwrap();
+        std::fs::write(ext_dir.join("extra.tex"), "External late text.\n").unwrap();
+        let main_ext = main_v1.replace(
+            "Tail marker V1.",
+            &format!("\\input{{../{tag}-ext/extra.tex}}\nTail marker V1."),
+        );
+        std::fs::write(dir.join("main.tex"), &main_ext).unwrap();
+        let l6 = recv(&rx, &format!("{tag} rev6 genuine unreceipted external input"));
+        assert!(
+            l6.starts_with("ok rev=6 mode=rebuild page=2 reason=nonadmissible "),
+            "{tag}: genuine unreceipted external \\input must fall back to bounded nonadmissible rebuild, got: {l6}"
+        );
+        assert!(
+            std::fs::read_to_string(dir.join("main.log"))
+                .unwrap()
+                .contains("extra.tex"),
+            "{tag}: bounded fresh rebuild must load the newly added external input"
+        );
+
+        stop_watch(guard, reader);
+    }
+
+    // 2. External TEXMFHOME mt-cmr.cfg changed / replaced / removed between warm saves.
+    {
+        let dir = root.join("ext-texmf-doc");
+        let texmf = root.join("ext-texmf-home");
+        let mt_dir = texmf.join("tex/latex/microtype");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&mt_dir).unwrap();
+        std::fs::write(dir.join("main.tex"), main_v0).unwrap();
+        std::fs::write(dir.join("body.tex"), body_tex).unwrap();
+        let ext_mt = mt_dir.join("mt-cmr.cfg");
+        std::fs::write(
+            &ext_mt,
+            "\\ProvidesFile{mt-cmr.cfg}[2026/01/01 ext v1]\n\\typeout{EXT_MT_CMR_V1}\n",
+        )
+        .unwrap();
+        let seed = Command::new(pdflatex_rs_bin())
+            .current_dir(&dir)
+            .env("TEXMFHOME", &texmf)
+            .args([
+                &format!("-fmt={}", fmt.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("seed ext-texmf");
+        assert!(seed.status.success());
+
+        let out_png = root.join("ext-texmf.png");
+        let (guard, rx, reader) = spawn_watch(
+            &dir,
+            &out_png,
+            false,
+            worker.is_some(),
+            Some(("TEXMFHOME", texmf.display().to_string())),
+        );
+        let l1 = recv(&rx, "ext-texmf rev1");
+        assert!(l1.starts_with("ok rev=1 mode=fresh page=2 "), "{l1}");
+        assert!(std::fs::read_to_string(dir.join("main.log"))
+            .unwrap()
+            .contains("EXT_MT_CMR_V1"));
+
+        // Modify external TEXMFHOME mt-cmr.cfg in place, then edit main.tex -> picks up V2!
+        std::fs::write(
+            &ext_mt,
+            "\\ProvidesFile{mt-cmr.cfg}[2026/01/01 ext v2]\n\\typeout{EXT_MT_CMR_V2}\n",
+        )
+        .unwrap();
+        let main_v1 = main_v0.replace("Tail marker V0.", "Tail marker V1.");
+        std::fs::write(dir.join("main.tex"), &main_v1).unwrap();
+        let l2 = recv(&rx, "ext-texmf rev2 modified");
+        assert!(l2.starts_with("ok rev=2 "), "{l2}");
+        assert!(
+            std::fs::read_to_string(dir.join("main.log"))
+                .unwrap()
+                .contains("EXT_MT_CMR_V2"),
+            "warm edit must read updated external TEXMFHOME mt-cmr.cfg V2"
+        );
+
+        // Replace external TEXMFHOME mt-cmr.cfg atomically with V3, then edit main.tex -> picks up V3!
+        let tmp_mt = mt_dir.join(".mt-cmr.tmp");
+        std::fs::write(
+            &tmp_mt,
+            "\\ProvidesFile{mt-cmr.cfg}[2026/01/01 ext v3]\n\\typeout{EXT_MT_CMR_V3}\n",
+        )
+        .unwrap();
+        std::fs::rename(&tmp_mt, &ext_mt).unwrap();
+        let main_v2 = main_v0.replace("Tail marker V0.", "Tail marker V2.");
+        std::fs::write(dir.join("main.tex"), &main_v2).unwrap();
+        let l3 = recv(&rx, "ext-texmf rev3 replaced");
+        assert!(l3.starts_with("ok rev=3 "), "{l3}");
+        assert!(
+            std::fs::read_to_string(dir.join("main.log"))
+                .unwrap()
+                .contains("EXT_MT_CMR_V3"),
+            "warm edit must read atomically replaced external TEXMFHOME mt-cmr.cfg V3"
+        );
+
+        // Delete external TEXMFHOME mt-cmr.cfg, then edit main.tex -> falls back to TEXMFDIST!
+        std::fs::remove_file(&ext_mt).unwrap();
+        let main_v3 = main_v0.replace("Tail marker V0.", "Tail marker V3.");
+        std::fs::write(dir.join("main.tex"), &main_v3).unwrap();
+        let l4 = recv(&rx, "ext-texmf rev4 deleted");
+        assert!(l4.starts_with("ok rev=4 "), "{l4}");
+        let log4 = std::fs::read_to_string(dir.join("main.log")).unwrap();
+        assert!(
+            !log4.contains("EXT_MT_CMR_"),
+            "deleting external TEXMFHOME mt-cmr.cfg must fall back to TEXMFDIST"
+        );
+
+        stop_watch(guard, reader);
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}

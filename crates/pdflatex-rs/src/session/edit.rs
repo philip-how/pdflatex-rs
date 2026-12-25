@@ -803,11 +803,23 @@ impl EditGuard {
             if self.readset.local_entry_matches_current(&target.entry_path) {
                 return;
             }
+            if self.readset.local_world_available()
+                && (self.readset.local_covers_path(&target.entry_path)
+                    || is_plain_cwd_descendant(&target.entry_path, &self.readset.cwd))
+            {
+                self.note_poison(EditMismatch::new(
+                    "LocalBaselineChanged",
+                    target.entry_path.display().to_string(),
+                ));
+                return;
+            }
             if resource_lookup(format, request) {
-                // A new font/map/encoding/TFM resource is allowed only as a
-                // bounded late receipt: its actual bytes are hashed on the
-                // first read and revalidated again at commit.  New packages
-                // or arbitrary TeX inputs still poison.
+                // A new font/map/encoding/TFM or microtype font-family cfg
+                // resource outside the local baseline is allowed only as a
+                // bounded late receipt: its actual lookup target and bytes are
+                // hashed on first read and revalidated again at commit.  New
+                // packages, arbitrary .cfg files, or arbitrary TeX inputs still
+                // poison.
                 self.register_late_resource(target);
                 return;
             }
@@ -3170,8 +3182,38 @@ fn late_receipts_match(
     Ok(())
 }
 
+fn is_plain_cwd_descendant(path: &Path, cwd: &Path) -> bool {
+    let Ok(rel) = path.strip_prefix(cwd) else {
+        return false;
+    };
+    !rel.as_os_str().is_empty()
+        && rel.components().all(|comp| {
+            matches!(
+                comp,
+                std::path::Component::Normal(_) | std::path::Component::CurDir
+            )
+        })
+}
+
+/// True for standard `microtype` per-font-family configuration basenames
+/// (`mt-<family>.cfg`) with no path separators or traversal components.
+pub(crate) fn is_microtype_font_cfg(request: &[u8]) -> bool {
+    let Some(stem) = request
+        .strip_prefix(b"mt-")
+        .and_then(|rest| rest.strip_suffix(b".cfg"))
+    else {
+        return false;
+    };
+    !stem.is_empty()
+        && stem
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+'))
+}
+
 fn resource_lookup(format: Format, request: &[u8]) -> bool {
-    resource_format(format) || (format == Format::Tex && request.ends_with(b".fd"))
+    resource_format(format)
+        || (format == Format::Tex
+            && (request.ends_with(b".fd") || is_microtype_font_cfg(request)))
 }
 
 fn resource_format(format: Format) -> bool {

@@ -1590,10 +1590,15 @@ fn selection_failure_reason(kind: &SelectionFailureKind) -> &'static str {
 }
 
 fn is_late_unreceipted_edit_poison(first: &str) -> bool {
-    first.starts_with("UnreceiptedExternalScalarProbe:")
+    first.starts_with("UnreceiptedExternalLookup:")
+        || first.starts_with("UnreceiptedExternalAbsence:")
+        || first.starts_with("UnreceiptedExternalScalarProbe:")
         || first.starts_with("UnsupportedLocalSymlinkScalarProbe:")
+        || first.starts_with("UnsupportedLocalSymlinkRead:")
+        || first.starts_with("UnsupportedLocalSymlinkStat:")
         || first.starts_with("UnreceiptedExternalStat:")
         || first.starts_with("UnreceiptedExternalRead:")
+        || first.starts_with("LateResourceUnread:")
         || first.starts_with("LateResourceOverflow:")
         || first.starts_with("LateScalarProbeOverflow:")
         || first.starts_with("LateLookupOverflow:")
@@ -1618,6 +1623,17 @@ fn is_warm_stale_world_poison(first: &str) -> bool {
         || first.starts_with("ExternalScalarMetadataRecovered:")
         || first.starts_with("LateResourceChanged:")
         || first.starts_with("LateResourceMissing:")
+        || first.starts_with("LookupBecameAbsent:")
+        || first.starts_with("AbsenceBecamePresent:")
+        || first.starts_with("LookupPathChanged:")
+        || first.starts_with("LateLookupIdentityChanged:")
+        || first.starts_with("TargetIdentityChanged:")
+        || first.starts_with("ExternalIdentityMissing:")
+        || first.starts_with("ResolverConfigMissing:")
+        || first.starts_with("ResolverConfigChanged:")
+        || first.starts_with("ResolverDatabaseMissing:")
+        || first.starts_with("ResolverDatabaseChanged:")
+        || first.starts_with("ResolverDatabaseAppeared:")
 }
 
 /// Event-time local stat metadata recorded by an attempt's `ObservationLedger`
@@ -1695,12 +1711,16 @@ pub(crate) enum ObservedInputFact {
     },
     Stat(ObservedStat),
     Absent,
+    NoReadableShadow,
     StatOnly,
 }
 
 impl ObservedInputFact {
     fn merge(&mut self, incoming: ObservedInputFact) {
         match (self, incoming) {
+            // A shadow slot is weaker evidence than an actual observation.
+            (_, ObservedInputFact::NoReadableShadow) => {}
+            (slot @ ObservedInputFact::NoReadableShadow, fact) => *slot = fact,
             (ObservedInputFact::Changed, _) => {}
             (slot, ObservedInputFact::Changed) => {
                 *slot = ObservedInputFact::Changed;
@@ -1908,6 +1928,41 @@ pub(crate) fn extract_observed_local_inputs(
                 }
             }
             _ => {}
+        }
+    }
+    // Second pass: watch local shadow slots for non-local `mt-*.cfg` lookups
+    // without crowding out real local inputs, so creating a local `mt-*.cfg`
+    // override wakes `--watch` immediately instead of waiting for a main edit.
+    for obs in ledger.entries().iter() {
+        if map.len() >= MAX_WATCHED_FILES {
+            break;
+        }
+        if let Observation::Lookup {
+            request,
+            format: pdflatex_rs_kpse::Format::Tex,
+            origin,
+            absence: false,
+            ..
+        } = obs
+        {
+            if !matches!(
+                origin,
+                Some(super::io::LookupVia::Local | super::io::LookupVia::Overlay)
+            ) && super::edit::is_microtype_font_cfg(request)
+            {
+                if let Ok(req_str) = std::str::from_utf8(request) {
+                    if let Some(candidate) = safe_local_lookup_path(req_str, cwd_canon) {
+                        if !map.contains_key(&candidate) {
+                            record_local_input(
+                                &mut map,
+                                &candidate,
+                                cwd_canon,
+                                ObservedInputFact::NoReadableShadow,
+                            );
+                        }
+                    }
+                }
+            }
         }
     }
     map.into_iter().collect()
@@ -3876,6 +3931,7 @@ impl DiskWatchSnapshot {
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum BaselineEntry {
     Absent,
+    NoReadableShadow,
     /// Known-dirty entry (e.g. a newly discovered file whose size already
     /// diverged from its event-time `Observation::Stat` length mid-render).
     Changed,
@@ -4032,6 +4088,15 @@ impl WatchBaseline {
         //    post-render disk save).
         let mut newly_observed_bytes: Vec<(PathBuf, [u8; 32], Option<ObservedStat>)> = Vec::new();
         for (path, fact) in &facts.observed_inputs {
+            // The resolver checked readability even if this slot was already
+            // watched. Keep that condition across saves, including chmod changes
+            // that cannot be detected from length, mtime and inode alone.
+            if path != main_entry && matches!(fact, ObservedInputFact::NoReadableShadow) {
+                if let Some(entry) = entries.get_mut(path) {
+                    *entry = BaselineEntry::NoReadableShadow;
+                    continue;
+                }
+            }
             if entries.contains_key(path) || deferred_disk_capture.contains(path) {
                 continue;
             }
@@ -4053,6 +4118,9 @@ impl WatchBaseline {
                 }
                 ObservedInputFact::Stat(obs_stat) => {
                     entries.insert(path.clone(), BaselineEntry::ObservedStat(*obs_stat));
+                }
+                ObservedInputFact::NoReadableShadow => {
+                    entries.insert(path.clone(), BaselineEntry::NoReadableShadow);
                 }
                 ObservedInputFact::Absent => {
                     entries.insert(path.clone(), BaselineEntry::Absent);
@@ -4255,6 +4323,11 @@ impl WatchBaseline {
             };
             match expected {
                 BaselineEntry::Changed => record_mismatch(),
+                BaselineEntry::NoReadableShadow => {
+                    if crate::host::readable_input(path) {
+                        record_mismatch();
+                    }
+                }
                 BaselineEntry::Absent | BaselineEntry::Captured(DiskFileFingerprint::Absent) => {
                     if DiskStat::capture(path).is_some() {
                         record_mismatch();
@@ -4417,6 +4490,11 @@ impl WatchBaseline {
         for (path, expected) in &self.entries {
             match expected {
                 BaselineEntry::Changed => return (false, 0),
+                BaselineEntry::NoReadableShadow => {
+                    if crate::host::readable_input(path) {
+                        return (false, 0);
+                    }
+                }
                 BaselineEntry::Absent | BaselineEntry::Captured(DiskFileFingerprint::Absent) => {
                     if DiskStat::capture(path).is_some() {
                         return (false, 0);

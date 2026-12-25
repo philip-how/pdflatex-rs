@@ -2281,3 +2281,203 @@ fn field_sensitive_local_baseline_scalar_probe_validation_and_rejection() {
     owner.discard();
     cleanup(&root);
 }
+
+#[test]
+fn microtype_font_cfg_late_receipt_revalidates_changes_replacements_and_rejects_blanket_cfg() {
+    if format_path().is_none() {
+        return;
+    }
+
+    // 1. Predicate boundary checks: only plain `mt-<family>.cfg` basenames.
+    for ok in [
+        b"mt-cmr.cfg".as_slice(),
+        b"mt-msa.cfg",
+        b"mt-msb.cfg",
+        b"mt-LatinModernRoman.cfg",
+        b"mt-TU-basic.cfg",
+        b"mt-a_b+1.cfg",
+    ] {
+        assert!(
+            super::edit::is_microtype_font_cfg(ok),
+            "expected microtype font cfg {:?} to match",
+            String::from_utf8_lossy(ok)
+        );
+    }
+    for bad in [
+        b"mt-.cfg".as_slice(),
+        b".cfg",
+        b"microtype.cfg",
+        b"color.cfg",
+        b"graphics.cfg",
+        b"custom.cfg",
+        b"dir/mt-cmr.cfg",
+        b"../mt-cmr.cfg",
+        b"/tmp/mt-cmr.cfg",
+        b"mt-cmr.cfg.bak",
+        b"mt-cmr.tex",
+        b"mt-cmr cfg",
+        b"mt-cmr\0.cfg",
+    ] {
+        assert!(
+            !super::edit::is_microtype_font_cfg(bad),
+            "expected non-microtype-font-cfg {:?} to fail closed",
+            String::from_utf8_lossy(bad)
+        );
+    }
+
+    let root = scratch("microtype-cfg-late-receipt");
+    let template = prepare_plain(&root);
+    let run = root.join("run");
+    copy_tree_preserving(&template, &run);
+    let ext_texmf = root.join("ext-texmf");
+    std::fs::create_dir_all(&ext_texmf).unwrap();
+    let ext_mt = ext_texmf.join("mt-custom.cfg");
+    let ext_other_cfg = ext_texmf.join("other.cfg");
+    std::fs::write(&ext_mt, b"% mt-custom v1\n").unwrap();
+    std::fs::write(&ext_other_cfg, b"% other cfg\n").unwrap();
+
+    // Build a Session whose TEXINPUTS searches cwd then ext_texmf (outside cwd).
+    let mut profile = enabled_profile();
+    profile.observation = ObservationPolicy::FieldSensitive;
+    let overrides = vec![(
+        "TEXINPUTS".to_string(),
+        format!(".::{}//:", ext_texmf.display()),
+    )];
+    let session = Session::new_with_env_overrides(
+        &PathBuf::from(format_path().unwrap()),
+        &run,
+        profile,
+        overrides,
+    )
+    .expect("session with ext_texmf");
+    let mut owner = start(&session, "main.tex", "main");
+    match owner
+        .try_run_until(SnapshotBoundary::AfterFirstShipout)
+        .expect("pause")
+    {
+        RunUntil::Paused(_) => {}
+        RunUntil::Finished(status) => panic!("unexpected finish: {status:?}"),
+    }
+    let snapshot = owner.snapshot().expect("snapshot");
+    std::fs::write(run.join("main.tex"), plain_edit()).unwrap();
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("admit suffix edit");
+
+    let make_layer = || {
+        let mut layer = FileLayer::with_policy(
+            run.clone(),
+            run.clone(),
+            Arc::new(session.resolver().fresh_memo_view()),
+            946_684_800,
+            ObservationPolicy::FieldSensitive,
+        );
+        layer.install_edit_guard(EditGuard::new(
+            admission.readset.clone(),
+            admission.source.clone(),
+            admission.edited_raw_sha256,
+            admission.edited_raw.len() as u64,
+        ));
+        layer
+    };
+
+    // 2. Arbitrary external `.cfg` (`other.cfg`) MUST still poison with UnreceiptedExternalLookup.
+    {
+        let mut layer = make_layer();
+        assert!(
+            layer
+                .find_file("other.cfg", pdflatex_rs_kpse::Format::Tex)
+                .is_some()
+        );
+        assert_eq!(
+            layer.edit_guard().unwrap().poisoned().unwrap().category,
+            "UnreceiptedExternalLookup"
+        );
+    }
+
+    // 3. Path-qualified `../ext-texmf/mt-custom.cfg` MUST still poison with UnreceiptedExternalLookup.
+    {
+        let mut layer = make_layer();
+        assert!(
+            layer
+                .find_file("../ext-texmf/mt-custom.cfg", pdflatex_rs_kpse::Format::Tex)
+                .is_some()
+        );
+        assert_eq!(
+            layer.edit_guard().unwrap().poisoned().unwrap().category,
+            "UnreceiptedExternalLookup"
+        );
+    }
+
+    // 4. Plain `mt-custom.cfg` resolved outside cwd registers a bounded late receipt,
+    //    revalidates when unchanged, and fails closed on edit / atomic replace / shadow / delete.
+    let mut layer = make_layer();
+    let (found, _) = layer
+        .find_file("mt-custom.cfg", pdflatex_rs_kpse::Format::Tex)
+        .expect("resolve mt-custom.cfg in ext_texmf");
+    assert!(
+        layer.edit_guard().unwrap().poisoned().is_none(),
+        "plain external mt-custom.cfg must not poison lookup"
+    );
+    assert_eq!(layer.edit_guard().unwrap().late_resources.len(), 1);
+    assert!(layer.read_file(&found, super::io::ReadMode::Whole).is_some());
+    assert!(layer.edit_guard().unwrap().poisoned().is_none());
+
+    let mut unchanged = layer.edit_guard().unwrap().clone();
+    unchanged
+        .revalidate(&layer)
+        .expect("unchanged external mt-custom.cfg must revalidate");
+
+    // 4a. In-place edit -> LateResourceChanged.
+    let mut for_edit = layer.edit_guard().unwrap().clone();
+    std::fs::write(&ext_mt, b"% mt-custom v2 edited\n").unwrap();
+    assert_eq!(
+        for_edit.revalidate(&layer).unwrap_err().category,
+        "LateResourceChanged"
+    );
+    std::fs::write(&ext_mt, b"% mt-custom v1\n").unwrap();
+
+    // 4b. Atomic rename replacement (new inode, identical bytes) -> TargetIdentityChanged.
+    let mut for_replace = layer.edit_guard().unwrap().clone();
+    let tmp_mt = ext_texmf.join(".mt-custom.tmp");
+    std::fs::write(&tmp_mt, b"% mt-custom v1\n").unwrap();
+    std::fs::rename(&tmp_mt, &ext_mt).unwrap();
+    assert_eq!(
+        for_replace.revalidate(&layer).unwrap_err().category,
+        "TargetIdentityChanged"
+    );
+
+    // 4c. Shadowing by a newly created local `cwd/mt-custom.cfg` -> LookupPathChanged on revalidate,
+    //     AND immediate LocalBaselineChanged if looked up on a fresh layer.
+    let local_mt = run.join("mt-custom.cfg");
+    std::fs::write(&local_mt, b"% local shadow\n").unwrap();
+    let mut for_shadow = layer.edit_guard().unwrap().clone();
+    assert_eq!(
+        for_shadow.revalidate(&layer).unwrap_err().category,
+        "LookupPathChanged"
+    );
+    {
+        let mut mid_layer = make_layer();
+        assert!(
+            mid_layer
+                .find_file("mt-custom.cfg", pdflatex_rs_kpse::Format::Tex)
+                .is_some()
+        );
+        assert_eq!(
+            mid_layer.edit_guard().unwrap().poisoned().unwrap().category,
+            "LocalBaselineChanged"
+        );
+    }
+    std::fs::remove_file(&local_mt).unwrap();
+
+    // 4d. Deleting external `mt-custom.cfg` -> LookupBecameAbsent.
+    std::fs::remove_file(&ext_mt).unwrap();
+    let mut for_delete = layer.edit_guard().unwrap().clone();
+    assert_eq!(
+        for_delete.revalidate(&layer).unwrap_err().category,
+        "LookupBecameAbsent"
+    );
+
+    owner.discard();
+    cleanup(&root);
+}
