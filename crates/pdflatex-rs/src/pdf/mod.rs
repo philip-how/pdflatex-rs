@@ -1225,6 +1225,7 @@ impl PdfDocument {
         map: &crate::tounicode::GlyphToUnicode,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        catalog_toks: Option<&[u8]>,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<Option<(Vec<u8>, bool)>, String> {
         if !selection.reachable_fonts_only
@@ -1295,11 +1296,18 @@ impl PdfDocument {
         .into_bytes();
         objects.put_level(selection.parent_object, pages_body, 1);
 
-        let catalog_body = format!(
-            "<< /Type /Catalog\n/Pages {} 0 R\n>>",
+        let mut catalog_body = format!(
+            "<< /Type /Catalog\n/Pages {} 0 R\n",
             selection.parent_object.0
         )
         .into_bytes();
+        if let Some(toks) = catalog_toks {
+            if !toks.is_empty() {
+                catalog_body.extend_from_slice(toks);
+                catalog_body.push(b'\n');
+            }
+        }
+        catalog_body.extend_from_slice(b">>");
         let catalog = objects.add_level(PdfObjectKind::Other, catalog_body, 1);
 
         let bytes = objects.finish(
@@ -1317,8 +1325,8 @@ impl PdfDocument {
     /// Finalize one already-committed page into standalone one-page PDF bytes
     /// without mutating `self`.  `objects` and `font_cache` must be preview-
     /// local copies; `map` and `font_attrs` are borrowed immutably.  Outlines,
-    /// named destinations, Info and custom catalog/names/trailer entries are
-    /// suppressed.
+    /// named destinations, Info and custom names/trailer entries are
+    /// suppressed; validated viewer-only `catalog_toks` are emitted verbatim.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn finish_one_page_preview(
         &self,
@@ -1329,6 +1337,7 @@ impl PdfDocument {
         font_cache: &mut font::FontCache,
         font_attrs: &font_attr::FontAttrStore,
         omit_charset: bool,
+        catalog_toks: Option<&[u8]>,
         resource_cache: Option<&font::PdfResourceCacheHandle>,
     ) -> Result<Vec<u8>, String> {
         if selection.page_number == 0 || !self.has_pages_object(selection.parent_object) {
@@ -1352,7 +1361,7 @@ impl PdfDocument {
             suppress_ptex: 0,
             ptex_underscore: false,
             creation_date: String::new(),
-            catalog_toks: None,
+            catalog_toks: catalog_toks.map(|toks| toks.to_vec()),
             names_toks: None,
             openaction: None,
             outline: None,

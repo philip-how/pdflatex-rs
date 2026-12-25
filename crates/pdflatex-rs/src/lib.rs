@@ -959,6 +959,11 @@ pub struct Vm {
     /// and `pdf_mem` but not these pointers/lists; a loaded format starts a
     /// fresh document, so this is runtime-only.
     pub(crate) pdf_meta: crate::pdf::meta::PdfMetadata,
+    /// Set by `finish_pdf_output` before `render_pdf_metadata` consumes
+    /// `pdf_meta` when the completed document contains document-level PDF
+    /// semantics unsafe for an already-exported one-page preview (e.g. late
+    /// `\pdfcatalog{/OCProperties ...}` or late `\pdfpagesattr`).
+    pub(crate) completed_preview_semantics_error: Option<String>,
     /// `pdf_last_annot`/`pdf_last_link` (`pdftex.web:34911-34924`): C globals,
     /// not format state.
     pub(crate) pdf_last_annot: i32,
@@ -1347,6 +1352,7 @@ impl Vm {
             pdf_graphics: crate::pdf::graphics::GraphicsState::default(),
             pdf_marks: crate::pdf::link::PdfMarks::default(),
             pdf_meta: crate::pdf::meta::PdfMetadata::default(),
+            completed_preview_semantics_error: None,
             pdf_last_annot: 0,
             pdf_last_link: 0,
             doing_leaders: false,
@@ -2288,6 +2294,8 @@ impl Vm {
             let _ = self.host.publish_pdf(&name, b"");
             return None;
         }
+        self.completed_preview_semantics_error =
+            crate::session::check_completed_document_preview_semantics(self).err();
         let creation_date = crate::pdfutil::creation_date(&self.pdf, &self.host);
         let metadata = self.render_pdf_metadata(doc.output_name(), &creation_date);
         let gentounicode = self.eqtb.int_par(PDF_GEN_TOUNICODE_CODE) > 0;

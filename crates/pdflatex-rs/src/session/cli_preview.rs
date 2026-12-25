@@ -1987,6 +1987,7 @@ pub(crate) enum PreviewMode {
     FastRefresh,
     PageOnly,
     PageOnlyExact,
+    PageOnlyVerified,
     Rebuild,
 }
 
@@ -1999,12 +2000,16 @@ impl PreviewMode {
             PreviewMode::FastRefresh => "fast-refresh",
             PreviewMode::PageOnly => "page-only",
             PreviewMode::PageOnlyExact => "page-only-exact",
+            PreviewMode::PageOnlyVerified => "page-only-verified",
             PreviewMode::Rebuild => "rebuild",
         }
     }
 
     pub(crate) const fn skips_commit(self) -> bool {
-        matches!(self, PreviewMode::PageOnly | PreviewMode::PageOnlyExact)
+        matches!(
+            self,
+            PreviewMode::PageOnly | PreviewMode::PageOnlyExact | PreviewMode::PageOnlyVerified
+        )
     }
 }
 
@@ -2558,6 +2563,21 @@ impl PreviewRunner {
                                                 summarize_tex_error(terminal_bytes.as_deref()),
                                             )),
                                         ),
+                                        CleanTailFinish::PreviewSemanticsUnsafe {
+                                            reason, ..
+                                        } => {
+                                            drop_warm = true;
+                                            (
+                                                PreviewMode::Fast,
+                                                Some(pool_gen_before),
+                                                Some(PreviewRunError::Export(
+                                                    PreviewExportError::UnsupportedSemantics(
+                                                        reason,
+                                                    )
+                                                    .to_string(),
+                                                )),
+                                            )
+                                        }
                                         CleanTailFinish::Disposition(
                                             RetainedRefreshDisposition::CommitFailed {
                                                 error, ..
@@ -2634,6 +2654,19 @@ impl PreviewRunner {
                                                     mode,
                                                     Some(pool_gen_before),
                                                     Some(PreviewRunError::TailTexError(summary)),
+                                                )
+                                            } else if let Some(reason) =
+                                                owner.completed_preview_semantics_error()
+                                            {
+                                                let err = PreviewExportError::UnsupportedSemantics(
+                                                    reason.to_string(),
+                                                );
+                                                owner.discard();
+                                                drop_warm = true;
+                                                (
+                                                    mode,
+                                                    Some(pool_gen_before),
+                                                    Some(PreviewRunError::Export(err.to_string())),
                                                 )
                                             } else {
                                                 match owner.commit() {
@@ -2916,18 +2949,68 @@ impl PreviewRunner {
                 raster,
                 raster_cache_hit,
                 render_elapsed,
-                mode,
+                mut mode,
                 pool_generation,
                 mut owner,
             } => {
                 let width = raster.width;
                 let height = raster.height;
-                let observed_inputs = extract_observed_local_inputs(&owner, &cwd);
-                self.record_attempt_facts(AttemptWatchFacts {
-                    observed_inputs,
-                    own_written_paths: Vec::new(),
-                    stale_warm_local_world: false,
-                });
+                let verified_tail = preview.requires_tail_verification;
+                if verified_tail {
+                    // Newly admitted viewer-catalog previews must verify the
+                    // full document tail in memory before publishing so late
+                    // `/OCProperties`, `\pdfpagesattr`, `\pdfnames`,
+                    // `\pdftrailer`, or unsafe `openaction` cannot slip
+                    // through `--page-only` (including exact-target cache),
+                    // while still performing zero durable disk writes.
+                    match owner.try_continue() {
+                        Ok(final_status) => {
+                            let observed_inputs = extract_observed_local_inputs(&owner, &cwd);
+                            self.record_attempt_facts(AttemptWatchFacts {
+                                observed_inputs,
+                                own_written_paths: Vec::new(),
+                                stale_warm_local_world: false,
+                            });
+                            if final_status.exit_failure || owner.phase() == AttemptPhase::Fatal {
+                                let summary = summarize_tex_error(owner.terminal_bytes());
+                                owner.discard();
+                                return WarmEditStep::Done(Err(PreviewRunError::TailTexError(
+                                    summary,
+                                )));
+                            }
+                            if let Some(reason) = owner.completed_preview_semantics_error() {
+                                let err = PreviewExportError::UnsupportedSemantics(
+                                    reason.to_string(),
+                                );
+                                owner.discard();
+                                self.warm = None;
+                                return WarmEditStep::Done(Err(PreviewRunError::Export(
+                                    err.to_string(),
+                                )));
+                            }
+                            mode = PreviewMode::PageOnlyVerified;
+                        }
+                        Err(err) => {
+                            let observed_inputs = extract_observed_local_inputs(&owner, &cwd);
+                            owner.discard();
+                            self.record_attempt_facts(AttemptWatchFacts {
+                                observed_inputs,
+                                own_written_paths: Vec::new(),
+                                stale_warm_local_world: false,
+                            });
+                            return WarmEditStep::Done(Err(PreviewRunError::TailCommit(
+                                err.to_string(),
+                            )));
+                        }
+                    }
+                } else {
+                    let observed_inputs = extract_observed_local_inputs(&owner, &cwd);
+                    self.record_attempt_facts(AttemptWatchFacts {
+                        observed_inputs,
+                        own_written_paths: Vec::new(),
+                        stale_warm_local_world: false,
+                    });
+                }
 
                 #[cfg(test)]
                 let mut before_rename_hook = self.on_before_page_only_rename.take();
@@ -2935,7 +3018,7 @@ impl PreviewRunner {
                 // Verify edit-epoch, readset, continuity, and local world
                 // immediately before rename(2) (after PNG encoding/staging) so
                 // saves landing during PNG preparation never publish stale pixels,
-                // and always discard the paused owner with zero durable writes.
+                // and always discard the attempt with zero durable writes.
                 let mut freshness_err: Option<CommitError> = None;
                 let publish_res = publish_frame_with_check(
                     &self.config.output_path,
@@ -2950,7 +3033,12 @@ impl PreviewRunner {
                         if let Some(hook) = before_rename_hook.as_mut() {
                             hook();
                         }
-                        if let Err(err) = owner.verify_paused_preview_current() {
+                        let verify_res = if verified_tail {
+                            owner.verify_finished_preview_current()
+                        } else {
+                            owner.verify_paused_preview_current()
+                        };
+                        if let Err(err) = verify_res {
                             freshness_err = Some(err);
                             return Err(());
                         }
@@ -3182,6 +3270,16 @@ impl PreviewRunner {
                 stale_warm_local_world: false,
             });
             return Err(PreviewRunError::TexError(summary));
+        }
+        if let Some(reason) = fresh.attempt.completed_preview_semantics_error() {
+            let err = PreviewExportError::UnsupportedSemantics(reason.to_string());
+            fresh.attempt.discard();
+            self.record_attempt_facts(AttemptWatchFacts {
+                observed_inputs,
+                own_written_paths: Vec::new(),
+                stale_warm_local_world: false,
+            });
+            return Err(PreviewRunError::Export(err.to_string()));
         }
 
         let committed = match fresh.attempt.commit() {

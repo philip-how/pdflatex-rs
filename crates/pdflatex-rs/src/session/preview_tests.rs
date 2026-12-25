@@ -1071,7 +1071,16 @@ fn preview_refuses_inherited_pages_attr_and_custom_catalog_semantics() {
     };
     let cases = [
         ("pagesattr", "\\pdfpagesattr={/Rotate 90}\n"),
-        ("catalog", "\\pdfcatalog{/PageMode /UseOutlines}\n"),
+        ("catalog-ocg", "\\pdfcatalog{/OCProperties << /OCGs [] >>}\n"),
+        ("catalog-output-intents", "\\pdfcatalog{/OutputIntents []}\n"),
+        ("catalog-acroform", "\\pdfcatalog{/AcroForm 1 0 R}\n"),
+        ("catalog-pagelabels", "\\pdfcatalog{/PageLabels << /Nums [0 << /S /D >>] >>}\n"),
+        ("catalog-viewerprefs", "\\pdfcatalog{/ViewerPreferences << /HideToolbar true >>}\n"),
+        ("catalog-custom-key", "\\pdfcatalog{/PageMode /UseOutlines /CustomKey 1}\n"),
+        ("catalog-dup-pagemode", "\\pdfcatalog{/PageMode /UseNone /PageMode /UseOutlines}\n"),
+        ("catalog-useoc", "\\pdfcatalog{/PageMode /UseOC}\n"),
+        ("catalog-pages-collision", "\\pdfcatalog{/Pages 1 0 R}\n"),
+        ("catalog-cs-token", "\\pdfcatalog{\\noexpand\\relax /PageMode /UseOutlines}\n"),
         ("names", "\\pdfnames{/EmbeddedFiles 1 0 R}\n"),
         ("trailer", "\\pdftrailer{/CustomKey (x)}\n"),
     ];
@@ -1119,6 +1128,42 @@ fn preview_refuses_inherited_pages_attr_and_custom_catalog_semantics() {
 
         let _ = std::fs::remove_dir_all(&root);
     }
+}
+
+#[test]
+fn preview_allows_explicit_color_space_used_only_on_a_later_page() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("preview-later-image");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::copy(
+        repo_root().join("crates/pdflatex-rs/tests/pdf/assets/gray8.png"),
+        root.join("gray8.png"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("main.tex"),
+        r"\documentclass{article}
+\begin{document}
+Plain page one.\newpage
+\immediate\pdfobj{/DeviceGray}
+\pdfximage colorspace \pdflastobj {gray8.png}
+\leavevmode\pdfrefximage\pdflastximage
+\end{document}",
+    )
+    .unwrap();
+    let session = Session::new(&format, &root, plain_profile()).unwrap();
+    let mut attempt = session.start(disk_request()).unwrap();
+    assert!(matches!(
+        attempt.try_run_until(SnapshotBoundary::AfterFirstShipout),
+        Ok(RunUntil::Paused(_))
+    ));
+    attempt.export_last_shipped_page_preview().unwrap();
+    let status = attempt.try_continue().unwrap();
+    assert!(!status.exit_failure && status.pages == 2);
+    assert!(attempt.completed_preview_semantics_error().is_none());
+    attempt.discard();
 }
 
 #[test]
@@ -1971,4 +2016,526 @@ fn reachable_preview_monochrome_flag_preserves_tounicode_and_exact_pixels() {
     assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "mono/color 3-page");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn validated_preview_catalog_tokens_admits_only_safe_viewer_entries() {
+    use crate::cmd::{LETTER, MAC_PARAM, OTHER_CHAR, SPACER};
+    use crate::ids::{CsId, TokenList};
+    use crate::token::Token;
+
+    let char_toks = |s: &str| -> TokenList {
+        let toks: Vec<Token> = s
+            .bytes()
+            .map(|b| {
+                let cat = if b == b' ' {
+                    SPACER
+                } else if b.is_ascii_alphabetic() {
+                    LETTER
+                } else {
+                    OTHER_CHAR
+                };
+                Token::char(cat, b)
+            })
+            .collect();
+        TokenList::new(toks)
+    };
+
+    assert_eq!(
+        super::preview::validated_preview_catalog_tokens(None).unwrap(),
+        None
+    );
+    assert_eq!(
+        super::preview::validated_preview_catalog_tokens(Some(&TokenList::new(Vec::new())))
+            .unwrap(),
+        None
+    );
+
+    let allowed = [
+        "/PageMode/UseOutlines",
+        "/PageMode /UseNone",
+        "/PageMode /UseThumbs",
+        "/PageMode /FullScreen",
+        "/PageMode /UseAttachments",
+        "/PageLayout /SinglePage",
+        "/PageLayout/OneColumn",
+        "/PageLayout /TwoColumnLeft",
+        "/PageLayout /TwoColumnRight",
+        "/PageLayout /TwoPageLeft",
+        "/PageLayout /TwoPageRight",
+        "  /PageMode/UseOutlines /PageLayout /OneColumn \n",
+        "/PageLayout /SinglePage /PageMode /UseNone",
+        "   ",
+    ];
+    for s in allowed {
+        let toks = char_toks(s);
+        let rendered = super::preview::validated_preview_catalog_tokens(Some(&toks))
+            .unwrap_or_else(|e| panic!("expected {s:?} to be admitted, got {e:?}"));
+        assert_eq!(
+            rendered.as_deref(),
+            Some(s.as_bytes()),
+            "admitted catalog bytes must be preserved verbatim for {s:?}"
+        );
+    }
+
+    let rejected = [
+        "/PageMode /UseOC",
+        "/PageMode /CustomMode",
+        "/PageLayout /Unknown",
+        "/PageMode /UseNone /PageMode /UseOutlines",
+        "/PageLayout /SinglePage /PageLayout /OneColumn",
+        "/OCProperties << /OCGs [] >>",
+        "/OutputIntents []",
+        "/AcroForm 1 0 R",
+        "/NeedsRendering true",
+        "/PageLabels << /Nums [0 << /S /D >>] >>",
+        "/ViewerPreferences << /HideToolbar true >>",
+        "/Pages 1 0 R",
+        "/Type /Catalog",
+        "/OpenAction 1 0 R",
+        "/PageMode /UseOutlines /Custom 1",
+        "/Page#4dode /UseOutlines",
+        "/PageMode /UseOutlines % comment",
+        "/PageMode (/UseOutlines)",
+        "/PageMode 1 0 R",
+        "/PageMode",
+        "/",
+        "garbage",
+    ];
+    for s in rejected {
+        let toks = char_toks(s);
+        assert!(
+            matches!(
+                super::preview::validated_preview_catalog_tokens(Some(&toks)),
+                Err(PreviewExportError::UnsupportedSemantics(_))
+            ),
+            "expected {s:?} to fail closed"
+        );
+    }
+
+    // Control sequence token, MAC_PARAM token, NUL byte, non-ASCII byte, and oversized list must fail closed.
+    let cs_toks = TokenList::new(vec![Token::cs(CsId(1))]);
+    assert!(matches!(
+        super::preview::validated_preview_catalog_tokens(Some(&cs_toks)),
+        Err(PreviewExportError::UnsupportedSemantics(_))
+    ));
+    let mac_toks = TokenList::new(vec![Token::char(MAC_PARAM, b'#')]);
+    assert!(matches!(
+        super::preview::validated_preview_catalog_tokens(Some(&mac_toks)),
+        Err(PreviewExportError::UnsupportedSemantics(_))
+    ));
+    let nul_toks = TokenList::new(vec![Token::char(OTHER_CHAR, 0)]);
+    assert!(matches!(
+        super::preview::validated_preview_catalog_tokens(Some(&nul_toks)),
+        Err(PreviewExportError::UnsupportedSemantics(_))
+    ));
+    let non_ascii = TokenList::new(vec![Token::char(OTHER_CHAR, 0xff)]);
+    assert!(matches!(
+        super::preview::validated_preview_catalog_tokens(Some(&non_ascii)),
+        Err(PreviewExportError::UnsupportedSemantics(_))
+    ));
+    let oversized = TokenList::new(vec![Token::char(SPACER, b' '); 4097]);
+    assert!(matches!(
+        super::preview::validated_preview_catalog_tokens(Some(&oversized)),
+        Err(PreviewExportError::UnsupportedSemantics(_))
+    ));
+}
+
+#[test]
+fn preview_preserves_safe_viewer_catalog_entries_with_exact_raster_and_durable_oracle() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let cases = [
+        (
+            "reachable-pagemode",
+            "\\pdfcatalog{/PageMode/UseOutlines /PageLayout /SinglePage}\n",
+            "Page one plain text.",
+            true,
+        ),
+        (
+            "fallback-annot-pagemode",
+            "\\pdfcatalog{/PageMode /UseNone}\n",
+            "Page one with link \\pdfstartlink attr{/Border[0 0 1]} user{/Subtype/Link/A<</S/URI/URI(https://example.invalid/)>>}here\\pdfendlink.",
+            false,
+        ),
+    ];
+
+    for (tag, catalog_cmd, p1_body, expect_reachable) in cases {
+        let root = scratch(&format!("preview-safe-cat-{tag}"));
+        let run_dir = root.join("run");
+        std::fs::create_dir_all(&run_dir).expect("run dir");
+        let source = format!(
+            "\\documentclass{{article}}\n\
+             \\pdfcompresslevel=0\n\
+             \\pdfobjcompresslevel=0\n\
+             {catalog_cmd}\
+             \\begin{{document}}\n\
+             {p1_body}\\newpage\n\
+             Page two.\n\
+             \\end{{document}}\n"
+        );
+        std::fs::write(run_dir.join("main.tex"), &source).expect("write source");
+        let oracle = run_clean_oracle(&format, &run_dir, &root, tag);
+
+        let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+        let mut attempt = session.start(disk_request()).expect("attempt");
+        match attempt
+            .try_run_until(SnapshotBoundary::AfterFirstShipout)
+            .expect("pause page 1")
+        {
+            RunUntil::Paused(status) => assert_eq!(status.pages, 1),
+            RunUntil::Finished(_) => panic!("{tag}: expected page 1 pause"),
+        }
+
+        let reach = attempt
+            .export_last_shipped_page_preview()
+            .expect("reachable/default preview must succeed");
+        let exact = attempt
+            .export_last_shipped_page_preview_exact()
+            .expect("exact fallback preview must succeed");
+
+        assert_eq!(reach.monochrome_only, expect_reachable, "{tag}: monochrome_only");
+        for (label, preview) in [("default", &reach), ("exact", &exact)] {
+            let text = String::from_utf8_lossy(&preview.bytes);
+            if tag == "reachable-pagemode" {
+                assert!(
+                    text.contains("/PageMode/UseOutlines /PageLayout /SinglePage"),
+                    "{tag}/{label}: exported preview /Catalog must preserve safe catalog bytes verbatim"
+                );
+            } else {
+                assert!(
+                    text.contains("/PageMode /UseNone"),
+                    "{tag}/{label}: exported preview /Catalog must preserve safe catalog bytes verbatim"
+                );
+            }
+        }
+
+        if Path::new(PDFTOPPM).is_file() {
+            let rp = root.join("reach.pdf");
+            let ep = root.join("exact.pdf");
+            let op = root.join("oracle.pdf");
+            std::fs::write(&rp, &reach.bytes).expect("write reach");
+            std::fs::write(&ep, &exact.bytes).expect("write exact");
+            std::fs::write(&op, &oracle.pdf_bytes).expect("write oracle");
+            let ora_rgba = render_preview_pdf_p6_rgba(&op);
+            assert_eq!(
+                render_preview_pdf_p6_rgba(&rp),
+                ora_rgba,
+                "{tag}: default preview must match full oracle page 1 pixel-for-pixel"
+            );
+            assert_eq!(
+                render_preview_pdf_p6_rgba(&ep),
+                ora_rgba,
+                "{tag}: exact preview must match full oracle page 1 pixel-for-pixel"
+            );
+        }
+
+        let finish = attempt.try_continue().expect("continue after safe catalog preview");
+        assert!(!finish.exit_failure && finish.pages == 2);
+        let cand_terminal = terminal(&attempt);
+        let committed = attempt.commit().expect("commit after safe catalog preview");
+        assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, tag);
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn validated_completed_catalog_and_openaction_unit_checks() {
+    use crate::cmd::{LETTER, OTHER_CHAR, SPACER};
+    use crate::ids::TokenList;
+    use crate::pdf::object::{ObjectStore, PdfObjectKind};
+    use crate::token::Token;
+
+    let char_toks = |s: &str| -> TokenList {
+        TokenList::new(
+            s.bytes()
+                .map(|b| {
+                    let cat = if b == b' ' {
+                        SPACER
+                    } else if b.is_ascii_alphabetic() {
+                        LETTER
+                    } else {
+                        OTHER_CHAR
+                    };
+                    Token::char(cat, b)
+                })
+                .collect(),
+        )
+    };
+
+    for ok_cat in [
+        "/PageMode/UseOutlines",
+        "/PageMode/UseOutlines/PageLabels<</Nums[0<</S/D>>11<</S/D>>]>>",
+        "/PageMode/UseOutlines/PageLabels<</Nums[0<</P<FEFF0031>>>1<</P(A\\(1\\))>>2<</S/r/St 5>>]>>",
+        "/PageMode /UseNone /PageLayout /OneColumn",
+    ] {
+        let toks = char_toks(ok_cat);
+        super::preview::validated_completed_catalog_tokens(Some(&toks))
+            .unwrap_or_else(|e| panic!("expected completed catalog {ok_cat:?} ok, got {e:?}"));
+    }
+
+    for bad_cat in [
+        "/PageMode /UseNone /OCProperties << /OCGs [1 0 R] /D << /BaseState /OFF >> >>",
+        "/PageMode /UseNone /OutputIntents []",
+        "/PageMode /UseNone /AcroForm 1 0 R",
+        "/PageMode /UseNone /PageLabels << /Nums [0 1 0 R] >>",
+        "/PageMode /UseNone /PageLabels << /Nums [0 << /S /X >>] >>",
+        "/PageMode /UseNone /PageLabels << /Nums [0 << /St 0 >>] >>",
+        "/PageMode /UseNone /PageLabels << /Nums [0 << /S /D /S /R >>] >>",
+        "/PageMode /UseNone /PageLabels << /Nums [] >> /PageLabels << /Nums [] >>",
+        "/PageMode /UseNone /PageMode /UseOutlines",
+        "/PageMode /UseOC",
+    ] {
+        let toks = char_toks(bad_cat);
+        assert!(
+            matches!(
+                super::preview::validated_completed_catalog_tokens(Some(&toks)),
+                Err(PreviewExportError::UnsupportedSemantics(_))
+            ),
+            "expected completed catalog {bad_cat:?} to fail closed"
+        );
+    }
+
+    for ok_oa in [
+        "<< /S /GoTo /D [2 0 R /Fit] >>",
+        "<< /S /GoTo /D [4 0 R /FitH 700] >>",
+        "<< /S /GoTo /D [4 0 R /XYZ null 720.5 null] >>",
+        "<< /S /GoTo /D [4 0 R /FitR 0 0 612 792] >>",
+        "<< /S /GoTo /D (section.1) >>",
+        "<< /S /GoTo /D 9 0 R >>",
+    ] {
+        let mut store = ObjectStore::new();
+        let id = store.add(PdfObjectKind::Other, ok_oa.as_bytes().to_vec());
+        super::preview::validate_preview_openaction(&store, id)
+            .unwrap_or_else(|e| panic!("expected openaction {ok_oa:?} ok, got {e:?}"));
+    }
+
+    for bad_oa in [
+        "<< /S /SetOCGState /State [/OFF 1 0 R] >>",
+        "<< /S /JavaScript /JS (app.alert(1)) >>",
+        "<< /S /Launch /F (sh) >>",
+        "<< /S /URI /URI (https://example.invalid/) >>",
+        "<< /S /GoToR /F (other.pdf) /D [0 /Fit] >>",
+        "<< /S /GoTo /D [2 0 R /Fit] /Next << /S /JavaScript /JS (1) >> >>",
+        "<< /S /GoTo /D [2 0 R /CustomFit] >>",
+        "<< /S /Named /N /NextPage >>",
+    ] {
+        let mut store = ObjectStore::new();
+        let id = store.add(PdfObjectKind::Other, bad_oa.as_bytes().to_vec());
+        assert!(
+            matches!(
+                super::preview::validate_preview_openaction(&store, id),
+                Err(PreviewExportError::UnsupportedSemantics(_))
+            ),
+            "expected openaction {bad_oa:?} to fail closed"
+        );
+    }
+}
+
+#[test]
+fn preview_keeps_catalog_free_properties_colorspace_and_flags_late_tail_semantics() {
+    let Some(format) = require_format() else {
+        return;
+    };
+
+    // 1. Late OCG on page 1 (/Properties + /OC BDC) hidden by page 2 /OCProperties
+    // marks requires_tail_verification at pause time AND flags
+    // completed_preview_semantics_error after continuation so both complete
+    // and --page-only watch refuse before publishing.
+    {
+        let root = scratch("preview-late-ocg");
+        let run_dir = root.join("run");
+        std::fs::create_dir_all(&run_dir).expect("run dir");
+        let source = "\\documentclass{article}\n\
+            \\pdfcompresslevel=0\n\
+            \\pdfobjcompresslevel=0\n\
+            \\immediate\\pdfobj{<< /Type /OCG /Name (Hidden layer) >>}\n\
+            \\edef\\layerobj{\\the\\pdflastobj}\n\
+            \\edef\\layerprops{/Properties << /Hidden \\layerobj\\space 0 R >>}\n\
+            \\pdfpageresources=\\expandafter{\\layerprops}\n\
+            \\pdfcatalog{/PageMode /UseNone}\n\
+            \\begin{document}\n\
+            Visible before.\n\
+            \\pdfliteral direct{/OC /Hidden BDC}\n\
+            THIS LINE IS INSIDE A HIDDEN LAYER.\n\
+            \\pdfliteral direct{EMC}\n\
+            Visible after.\n\
+            \\newpage\n\
+            \\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\n\
+            Second page.\n\
+            \\end{document}\n";
+        std::fs::write(run_dir.join("main.tex"), source).expect("write late-ocg");
+        let oracle = run_clean_oracle(&format, &run_dir, &root, "late-ocg");
+        let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+        let mut attempt = session.start(disk_request()).expect("attempt");
+        assert!(matches!(
+            attempt.try_run_until(SnapshotBoundary::AfterFirstShipout),
+            Ok(RunUntil::Paused(status)) if status.pages == 1
+        ));
+        let preview = attempt
+            .export_last_shipped_page_preview()
+            .expect("pause export with safe viewer catalog");
+        assert!(
+            preview.requires_tail_verification,
+            "viewer-catalog preview must require tail verification before publication"
+        );
+        let status = attempt.try_continue().expect("continue late-ocg");
+        assert!(!status.exit_failure && status.pages == 2);
+        assert!(
+            attempt.completed_preview_semantics_error().is_some(),
+            "late /OCProperties must flag completed_preview_semantics_error"
+        );
+        let cand_terminal = terminal(&attempt);
+        let committed = attempt.commit().expect("commit late-ocg");
+        assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "late-ocg");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 2. Catalog-free baseline-supported document using /Properties as a valid
+    // ColorSpace resource name must remain supported without lexical rejection
+    // and without requiring tail verification.
+    {
+        let root = scratch("preview-colorspace-properties");
+        let run_dir = root.join("run");
+        std::fs::create_dir_all(&run_dir).expect("run dir");
+        let source = "\\documentclass{article}\n\
+            \\pdfpageresources={/ColorSpace << /Properties /DeviceRGB >>}\n\
+            \\begin{document}\n\
+            Before.\n\
+            \\pdfliteral direct{q /Properties cs 1 0 0 sc 300 400 120 20 re f Q}\n\
+            After.\n\
+            \\newpage\n\
+            Second page.\n\
+            \\end{document}\n";
+        std::fs::write(run_dir.join("main.tex"), source).expect("write cs-props");
+        let oracle = run_clean_oracle(&format, &run_dir, &root, "cs-props");
+        let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+        let mut attempt = session.start(disk_request()).expect("attempt");
+        assert!(matches!(
+            attempt.try_run_until(SnapshotBoundary::AfterFirstShipout),
+            Ok(RunUntil::Paused(status)) if status.pages == 1
+        ));
+        let preview = attempt
+            .export_last_shipped_page_preview()
+            .expect("catalog-free /ColorSpace << /Properties /DeviceRGB >> must stay supported");
+        assert!(
+            !preview.requires_tail_verification,
+            "catalog-free preview must preserve fast page-only path"
+        );
+        if Path::new("/usr/bin/pdftoppm").is_file() {
+            let pp = root.join("preview.pdf");
+            let op = root.join("oracle.pdf");
+            std::fs::write(&pp, &preview.bytes).expect("write preview");
+            std::fs::write(&op, &oracle.pdf_bytes).expect("write oracle");
+            assert_eq!(
+                render_preview_pdf_p6_rgba(&pp),
+                render_preview_pdf_p6_rgba(&op),
+                "catalog-free /Properties ColorSpace preview must match oracle page 1 pixel-for-pixel"
+            );
+        }
+        let status = attempt.try_continue().expect("continue cs-props");
+        assert!(!status.exit_failure && status.pages == 2);
+        assert!(attempt.completed_preview_semantics_error().is_none());
+        let cand_terminal = terminal(&attempt);
+        let committed = attempt.commit().expect("commit cs-props");
+        assert_committed_matches_oracle(&committed, &cand_terminal, &oracle, "cs-props");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 3. Plain page 1 followed by late unsafe semantics on page 2 (\pdfpagesattr or /OCProperties)
+    // must require tail verification at pause time and set completed_preview_semantics_error after continuation.
+    for (tag, late_cmd) in [
+        ("late-pagesattr", "\\pdfpagesattr={/Rotate 90}\n"),
+        ("late-catalog-ocg", "\\pdfcatalog{/OCProperties << /OCGs [] >>}\n"),
+        ("late-names", "\\pdfnames{/EmbeddedFiles 1 0 R}\n"),
+        ("late-trailer", "\\pdftrailer{/Custom (x)}\n"),
+    ] {
+        let root = scratch(&format!("preview-{tag}"));
+        let run_dir = root.join("run");
+        std::fs::create_dir_all(&run_dir).expect("run dir");
+        let source = format!(
+            "\\documentclass{{article}}\n\
+             \\pdfcatalog{{/PageMode /UseNone}}\n\
+             \\begin{{document}}\n\
+             Plain page one.\n\\newpage\n\
+             {late_cmd}\
+             Page two.\n\
+             \\end{{document}}\n"
+        );
+        std::fs::write(run_dir.join("main.tex"), &source).expect("write late-tail");
+        let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+        let mut attempt = session.start(disk_request()).expect("attempt");
+        assert!(matches!(
+            attempt.try_run_until(SnapshotBoundary::AfterFirstShipout),
+            Ok(RunUntil::Paused(status)) if status.pages == 1
+        ));
+        let preview = attempt.export_last_shipped_page_preview().expect("pause export");
+        assert!(
+            preview.requires_tail_verification,
+            "{tag}: viewer-catalog preview must require tail verification"
+        );
+        let status = attempt.try_continue().expect("continue late-tail");
+        assert!(!status.exit_failure && status.pages == 2);
+        assert!(
+            attempt.completed_preview_semantics_error().is_some(),
+            "{tag}: late tail semantics must flag completed_preview_semantics_error"
+        );
+        attempt.discard();
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 4. Unsafe openaction user (SetOCGState / JavaScript) refused; safe goto page 2 admitted.
+    for (tag, cmd, should_ok) in [
+        (
+            "oa-goto-page2",
+            "\\pdfcatalog{/PageMode /UseNone} openaction goto page 2 {/Fit}\n",
+            true,
+        ),
+        (
+            "oa-user-js",
+            "\\pdfcatalog{/PageMode /UseNone} openaction user{<< /S /JavaScript /JS (1) >>}\n",
+            false,
+        ),
+        (
+            "oa-user-ocg",
+            "\\pdfcatalog{/PageMode /UseNone} openaction user{<< /S /SetOCGState /State [/OFF 1 0 R] >>}\n",
+            false,
+        ),
+    ] {
+        let root = scratch(&format!("preview-{tag}"));
+        let run_dir = root.join("run");
+        std::fs::create_dir_all(&run_dir).expect("run dir");
+        let source = format!(
+            "\\documentclass{{article}}\n\
+             {cmd}\
+             \\begin{{document}}\n\
+             Page one.\n\\newpage\n\
+             Page two.\n\
+             \\end{{document}}\n"
+        );
+        std::fs::write(run_dir.join("main.tex"), &source).expect("write oa");
+        let session = Session::new(&format, &run_dir, plain_profile()).expect("session");
+        let mut attempt = session.start(disk_request()).expect("attempt");
+        assert!(matches!(
+            attempt.try_run_until(SnapshotBoundary::AfterFirstShipout),
+            Ok(RunUntil::Paused(status)) if status.pages == 1
+        ));
+        let res = attempt.export_last_shipped_page_preview();
+        if should_ok {
+            let preview = res.unwrap_or_else(|e| panic!("{tag}: expected ok, got {e:?}"));
+            assert!(preview.requires_tail_verification);
+            let status = attempt.try_continue().expect("continue");
+            assert!(!status.exit_failure && status.pages == 2);
+            assert!(attempt.completed_preview_semantics_error().is_none());
+        } else {
+            assert!(
+                matches!(res, Err(PreviewExportError::UnsupportedSemantics(_))),
+                "{tag}: expected UnsupportedSemantics, got {res:?}"
+            );
+        }
+        attempt.discard();
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

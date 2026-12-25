@@ -1147,3 +1147,711 @@ Page three tail text.
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_admits_safe_viewer_catalog_and_refuses_unsafe_catalog_in_cli_and_worker_modes() {
+    let Some(fmt) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        return;
+    }
+
+    let root = scratch_dir("preview-cli-catalog");
+    let safe_dir = root.join("safe");
+    let oracle_dir = root.join("oracle");
+    let unsafe_dir = root.join("unsafe");
+    std::fs::create_dir_all(&safe_dir).unwrap();
+    std::fs::create_dir_all(&oracle_dir).unwrap();
+    std::fs::create_dir_all(&unsafe_dir).unwrap();
+
+    let safe_tex = "\\documentclass{article}\n\
+         \\pdfcatalog{/PageMode/UseOutlines}\n\
+         \\begin{document}\n\
+         Page one.\n\\clearpage\n\
+         Page two safe viewer catalog.\n\
+         \\end{document}\n";
+    std::fs::write(safe_dir.join("main.tex"), safe_tex).unwrap();
+    std::fs::write(oracle_dir.join("main.tex"), safe_tex).unwrap();
+
+    // Clean full compile oracle
+    let ora_out = Command::new(pdflatex_rs_bin())
+        .current_dir(&oracle_dir)
+        .args(["-no-shell-escape", &format!("-fmt={}", fmt.display()), "-interaction=nonstopmode", "main.tex"])
+        .env("SOURCE_DATE_EPOCH", "946684800")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env("TZ", "UTC")
+        .output()
+        .expect("oracle compile");
+    assert!(ora_out.status.success(), "oracle compile failed");
+    let ora_pdf = oracle_dir.join("main.pdf");
+    let ora_pdf_bytes = std::fs::read(&ora_pdf).unwrap();
+    let ora_log_bytes = std::fs::read(oracle_dir.join("main.log")).unwrap();
+    let ora_aux_bytes = std::fs::read(oracle_dir.join("main.aux")).unwrap();
+
+    // 1. Single-shot CLI (pdftoppm) mode
+    let cli_png = root.join("safe-cli.png");
+    let cli_out = Command::new(pdflatex_rs_bin())
+        .current_dir(&safe_dir)
+        .args([
+            "preview",
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "2",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            cli_png.to_str().unwrap(),
+            "main.tex",
+        ])
+        .env("SOURCE_DATE_EPOCH", "946684800")
+        .env("FORCE_SOURCE_DATE", "1")
+        .env("TZ", "UTC")
+        .output()
+        .expect("safe cli preview");
+    assert!(
+        cli_out.status.success(),
+        "safe cli preview failed: {}",
+        String::from_utf8_lossy(&cli_out.stderr)
+    );
+    assert_png_matches_pdf_page(&cli_png, &ora_pdf, 2, 150, false, "safe-catalog-cli");
+    assert_eq!(std::fs::read(safe_dir.join("main.pdf")).unwrap(), ora_pdf_bytes);
+    assert_eq!(std::fs::read(safe_dir.join("main.log")).unwrap(), ora_log_bytes);
+    assert_eq!(std::fs::read(safe_dir.join("main.aux")).unwrap(), ora_aux_bytes);
+
+    // 2. Warm Poppler worker mode (when worker binary is present)
+    if let Some(worker) = resolve_worker() {
+        let wrk_dir = root.join("safe-worker");
+        std::fs::create_dir_all(&wrk_dir).unwrap();
+        std::fs::write(wrk_dir.join("main.tex"), safe_tex).unwrap();
+        let wrk_png = root.join("safe-worker.png");
+        let wrk_out = Command::new(pdflatex_rs_bin())
+            .current_dir(&wrk_dir)
+            .args([
+                "preview",
+                "--fmt",
+                fmt.to_str().unwrap(),
+                "--worker",
+                worker.to_str().unwrap(),
+                "--page",
+                "2",
+                "--dpi",
+                "150",
+                "--no-shell-escape",
+                "--output",
+                wrk_png.to_str().unwrap(),
+                "main.tex",
+            ])
+            .env("SOURCE_DATE_EPOCH", "946684800")
+            .env("FORCE_SOURCE_DATE", "1")
+            .env("TZ", "UTC")
+            .output()
+            .expect("safe worker preview");
+        assert!(
+            wrk_out.status.success(),
+            "safe worker preview failed: {}",
+            String::from_utf8_lossy(&wrk_out.stderr)
+        );
+        assert_png_matches_pdf_page(&wrk_png, &ora_pdf, 2, 150, true, "safe-catalog-worker");
+        assert_eq!(std::fs::read(wrk_dir.join("main.pdf")).unwrap(), ora_pdf_bytes);
+        assert_eq!(std::fs::read(wrk_dir.join("main.log")).unwrap(), ora_log_bytes);
+        assert_eq!(std::fs::read(wrk_dir.join("main.aux")).unwrap(), ora_aux_bytes);
+    }
+
+    // 3. Unsafe catalog (/OCProperties) must fail closed in CLI mode without writing PNG
+    let unsafe_tex = "\\documentclass{article}\n\
+         \\pdfcatalog{/PageMode/UseOutlines /OCProperties << /OCGs [] >>}\n\
+         \\begin{document}\n\
+         Page one.\n\\clearpage\n\
+         Page two.\n\
+         \\end{document}\n";
+    std::fs::write(unsafe_dir.join("main.tex"), unsafe_tex).unwrap();
+    let unsafe_png = root.join("unsafe.png");
+    let unsafe_out = Command::new(pdflatex_rs_bin())
+        .current_dir(&unsafe_dir)
+        .args([
+            "preview",
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "2",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            unsafe_png.to_str().unwrap(),
+            "main.tex",
+        ])
+        .output()
+        .expect("unsafe cli preview");
+    assert!(!unsafe_out.status.success(), "unsafe catalog must be refused");
+    assert!(!unsafe_png.exists(), "refused preview must not create PNG");
+    let stderr = String::from_utf8_lossy(&unsafe_out.stderr);
+    assert!(
+        stderr.contains("\\pdfcatalog"),
+        "expected \\pdfcatalog refusal message, got: {stderr}"
+    );
+    if let Some(worker) = resolve_worker() {
+        let unsafe_wrk_png = root.join("unsafe-worker.png");
+        let unsafe_wrk_out = Command::new(pdflatex_rs_bin())
+            .current_dir(&unsafe_dir)
+            .args([
+                "preview",
+                "--fmt",
+                fmt.to_str().unwrap(),
+                "--worker",
+                worker.to_str().unwrap(),
+                "--page",
+                "2",
+                "--dpi",
+                "150",
+                "--no-shell-escape",
+                "--output",
+                unsafe_wrk_png.to_str().unwrap(),
+                "main.tex",
+            ])
+            .output()
+            .expect("unsafe worker preview");
+        assert!(
+            !unsafe_wrk_out.status.success(),
+            "unsafe catalog must be refused in worker mode"
+        );
+        assert!(
+            !unsafe_wrk_png.exists(),
+            "refused worker preview must not create PNG"
+        );
+        let wstderr = String::from_utf8_lossy(&unsafe_wrk_out.stderr);
+        assert!(
+            wstderr.contains("\\pdfcatalog"),
+            "expected \\pdfcatalog refusal message in worker mode, got: {wstderr}"
+        );
+    }
+
+    // 4. Late OCG (page 1 /Properties + /OC BDC hidden by page 2 /OCProperties) must fail closed
+    // in single-shot CLI and worker modes without creating PNG.
+    let late_ocg_dir = root.join("late-ocg");
+    std::fs::create_dir_all(&late_ocg_dir).unwrap();
+    let late_ocg_tex = "\\documentclass{article}\n\
+        \\pdfcompresslevel=0\n\
+        \\pdfobjcompresslevel=0\n\
+        \\immediate\\pdfobj{<< /Type /OCG /Name (Hidden layer) >>}\n\
+        \\edef\\layerobj{\\the\\pdflastobj}\n\
+        \\edef\\layerprops{/Properties << /Hidden \\layerobj\\space 0 R >>}\n\
+        \\pdfpageresources=\\expandafter{\\layerprops}\n\
+        \\pdfcatalog{/PageMode /UseNone}\n\
+        \\begin{document}\n\
+        Visible before.\n\
+        \\pdfliteral direct{/OC /Hidden BDC}\n\
+        THIS LINE IS INSIDE A HIDDEN LAYER.\n\
+        \\pdfliteral direct{EMC}\n\
+        Visible after.\n\
+        \\newpage\n\
+        \\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\n\
+        Second page.\n\
+        \\end{document}\n";
+    std::fs::write(late_ocg_dir.join("main.tex"), late_ocg_tex).unwrap();
+    let late_ocg_png = root.join("late-ocg.png");
+    let late_ocg_out = Command::new(pdflatex_rs_bin())
+        .current_dir(&late_ocg_dir)
+        .args([
+            "preview",
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "1",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            late_ocg_png.to_str().unwrap(),
+            "main.tex",
+        ])
+        .output()
+        .expect("late-ocg cli preview");
+    assert!(
+        !late_ocg_out.status.success(),
+        "late-ocg must fail closed instead of publishing wrong pixels"
+    );
+    assert!(
+        !late_ocg_png.exists(),
+        "late-ocg refusal must not create PNG"
+    );
+
+    // 5. Unsafe openaction user (/JavaScript) must fail closed.
+    let oa_dir = root.join("unsafe-oa");
+    std::fs::create_dir_all(&oa_dir).unwrap();
+    std::fs::write(
+        oa_dir.join("main.tex"),
+        "\\documentclass{article}\n\
+         \\pdfcatalog{/PageMode /UseNone} openaction user{<< /S /JavaScript /JS (1) >>}\n\
+         \\begin{document}\nPage one.\\newpage\nPage two.\\end{document}\n",
+    )
+    .unwrap();
+    let oa_png = root.join("unsafe-oa.png");
+    let oa_out = Command::new(pdflatex_rs_bin())
+        .current_dir(&oa_dir)
+        .args([
+            "preview",
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "1",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            oa_png.to_str().unwrap(),
+            "main.tex",
+        ])
+        .output()
+        .expect("unsafe openaction cli preview");
+    assert!(!oa_out.status.success(), "unsafe openaction must fail closed");
+    assert!(!oa_png.exists(), "refused openaction must not create PNG");
+
+    // 6. Warm suffix edit in complete --watch that introduces late unsafe \pdfcatalog{/OCProperties}
+    // or \pdfpagesattr on page 2 MUST NOT publish stale rev=1 PNG or commit mismatched PDF;
+    // it must fail closed, preserve prior PNG, drop warm pool, and recover cleanly when fixed.
+    let watch_dir = root.join("watch-late-tail");
+    std::fs::create_dir_all(&watch_dir).unwrap();
+    let main_tex = watch_dir.join("main.tex");
+    let watch_png = root.join("watch-late-tail.png");
+    let clean_v0 = "\\documentclass{article}\n\
+         \\pdfcatalog{/PageMode /UseNone}\n\
+         \\begin{document}\n\
+         Page one CLEANV0.\n\\clearpage\n\
+         Page two tail.\n\
+         \\end{document}\n";
+    std::fs::write(&main_tex, clean_v0).unwrap();
+
+    let mut cmd = Command::new(pdflatex_rs_bin());
+    cmd.current_dir(&watch_dir)
+        .args([
+            "preview",
+            "--watch",
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "1",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            watch_png.to_str().unwrap(),
+            "main.tex",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    if let Some(worker) = resolve_worker() {
+        cmd.args(["--worker", worker.to_str().unwrap()]);
+    }
+    let mut child = cmd.spawn().expect("spawn watch late-tail");
+    let stdout = child.stdout.take().expect("piped stdout");
+    let mut guard = ChildGuard::new(child);
+    let (tx, rx) = mpsc::channel::<String>();
+    let reader = std::thread::spawn(move || {
+        let reader = BufReader::new(stdout);
+        for line in reader.lines().map_while(Result::ok) {
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let recv = |label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for {label}: {e}"))
+    };
+
+    let l1 = recv("watch late-tail rev1");
+    assert!(l1.starts_with("ok rev=1 mode=fresh page=1 "), "{l1}");
+    let png_v0 = std::fs::read(&watch_png).unwrap();
+    let pdf_v0 = std::fs::read(watch_dir.join("main.pdf")).unwrap();
+
+    // Suffix edit adding late /OCProperties on page 2 (hits exact-target p1 checkpoint!)
+    let unsafe_v1 = clean_v0.replace(
+        "Page two tail.",
+        "\\pdfcatalog{/OCProperties << /OCGs [] >>}\nPage two tail.",
+    );
+    std::fs::write(&main_tex, &unsafe_v1).unwrap();
+    let l2 = recv("watch late-tail rev2 unsafe suffix");
+    assert!(
+        l2.starts_with("error rev=2 reason=preview-export preserved=true"),
+        "late unsafe catalog suffix edit must fail closed, got: {l2}"
+    );
+    assert_eq!(
+        std::fs::read(&watch_png).unwrap(),
+        png_v0,
+        "prior PNG must be preserved on late tail semantics refusal"
+    );
+    assert_eq!(
+        std::fs::read(watch_dir.join("main.pdf")).unwrap(),
+        pdf_v0,
+        "durable PDF must not be committed out of sync with refused preview"
+    );
+
+    // Fix document (remove late /OCProperties and edit page 1): warm pool was dropped so
+    // it rebuilds fresh and publishes updated pixels.
+    let fixed_v2 = clean_v0.replace("CLEANV0", "FIXEDV2");
+    std::fs::write(&main_tex, &fixed_v2).unwrap();
+    let l3 = recv("watch late-tail rev3 fixed");
+    assert!(
+        l3.starts_with("ok rev=3 ") && l3.contains("page=1 "),
+        "recovery after late tail refusal must succeed, got: {l3}"
+    );
+    assert_ne!(
+        std::fs::read(&watch_png).unwrap(),
+        png_v0,
+        "recovered preview must publish updated PNG"
+    );
+
+    let pid = guard.id() as libc::pid_t;
+    let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+    assert_eq!(rc, 0, "SIGTERM failed");
+    let status = guard.wait_timeout(Duration::from_secs(5));
+    assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+    let _ = reader.join();
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn preview_cli_page_only_verifies_catalog_tail_and_preserves_catalog_free_properties_colorspace() {
+    let Some(fmt) = resolve_format() else {
+        return;
+    };
+    if !Path::new(PDFTOPPM).is_file() {
+        eprintln!("skipping preview_cli page-only tail verification test: pdftoppm missing");
+        return;
+    }
+
+    let root = scratch_dir("page-only-catalog-r2");
+    let worker = resolve_worker();
+    let using_worker = worker.is_some();
+
+    let spawn_watch = |doc_dir: &Path, out_png: &Path, page_only: bool| {
+        let mut cmd = Command::new(pdflatex_rs_bin());
+        cmd.current_dir(doc_dir).args(["preview", "--watch"]);
+        if page_only {
+            cmd.arg("--page-only");
+        }
+        cmd.args([
+            "--fmt",
+            fmt.to_str().unwrap(),
+            "--page",
+            "1",
+            "--dpi",
+            "150",
+            "--no-shell-escape",
+            "--output",
+            out_png.to_str().unwrap(),
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+        if let Some(ref w) = worker {
+            cmd.args(["--worker", w.to_str().unwrap()]);
+        }
+        cmd.arg("main.tex");
+        let mut child = cmd.spawn().expect("spawn preview --watch");
+        let stdout = child.stdout.take().expect("piped stdout");
+        let guard = ChildGuard::new(child);
+        let (tx, rx) = mpsc::channel::<String>();
+        let reader = std::thread::spawn(move || {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines().map_while(Result::ok) {
+                if tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        (guard, rx, reader)
+    };
+    let recv = |rx: &mpsc::Receiver<String>, label: &str| -> String {
+        rx.recv_timeout(Duration::from_secs(30))
+            .unwrap_or_else(|e| panic!("timed out waiting for {label}: {e}"))
+    };
+    let stop_watch = |mut guard: ChildGuard, reader: std::thread::JoinHandle<()>| {
+        let pid = guard.id() as libc::pid_t;
+        let rc = unsafe { libc::kill(pid, libc::SIGTERM) };
+        assert_eq!(rc, 0, "SIGTERM failed");
+        let status = guard.wait_timeout(Duration::from_secs(5));
+        assert!(status.success(), "expected clean SIGTERM exit, got: {status:?}");
+        let _ = reader.join();
+    };
+
+    // 1. Catalog-free baseline document using /Properties as a valid ColorSpace
+    // resource name must stay supported (CLI, worker, and fast --page-only).
+    {
+        let dir = root.join("colorspace-properties");
+        std::fs::create_dir_all(&dir).unwrap();
+        let cs_v0 = "\\documentclass{article}\n\
+            \\pdfpageresources={/ColorSpace << /Properties /DeviceRGB >>}\n\
+            \\begin{document}\n\
+            Before.\n\
+            \\pdfliteral direct{q /Properties cs 1 0 0 sc 300 400 120 20 re f Q}\n\
+            After V0.\n\
+            \\newpage\n\
+            Second page.\n\
+            \\end{document}\n";
+        std::fs::write(dir.join("main.tex"), cs_v0).unwrap();
+        let cli_png = root.join("cs-props-cli.png");
+        let out = Command::new(pdflatex_rs_bin())
+            .current_dir(&dir)
+            .args([
+                "preview",
+                "--fmt",
+                fmt.to_str().unwrap(),
+                "--page",
+                "1",
+                "--dpi",
+                "150",
+                "--no-shell-escape",
+                "--output",
+                cli_png.to_str().unwrap(),
+                "main.tex",
+            ])
+            .output()
+            .expect("cs-props cli preview");
+        assert!(
+            out.status.success(),
+            "catalog-free /Properties ColorSpace must succeed in CLI preview: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert_png_matches_pdf_page(
+            &cli_png,
+            &dir.join("main.pdf"),
+            1,
+            150,
+            false,
+            "cs-props cli",
+        );
+
+        let po_png = root.join("cs-props-po.png");
+        let (guard, rx, reader) = spawn_watch(&dir, &po_png, true);
+        let l1 = recv(&rx, "cs-props rev1");
+        assert!(l1.starts_with("ok rev=1 mode=fresh page=1 "), "{l1}");
+        let pdf_v0 = std::fs::read(dir.join("main.pdf")).unwrap();
+
+        // Suffix edit on page 2 first: hits exact-target p1 cache on fast catalog-free path.
+        let cs_v1 = cs_v0.replace("Second page.", "Second page edited.");
+        std::fs::write(dir.join("main.tex"), &cs_v1).unwrap();
+        let l2 = recv(&rx, "cs-props rev2 page-only-exact");
+        assert!(
+            l2.starts_with("ok rev=2 mode=page-only-exact page=1 ") && l2.contains("commit=skipped"),
+            "catalog-free /Properties ColorSpace suffix edit must stay on page-only-exact, got: {l2}"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("main.pdf")).unwrap(),
+            pdf_v0,
+            "page-only-exact warm save must not write durable PDF"
+        );
+        // Warm edit on page 1: must stay on fast catalog-free mode=page-only (not verified).
+        let cs_v2 = cs_v1.replace("After V0.", "After V2.");
+        std::fs::write(dir.join("main.tex"), &cs_v2).unwrap();
+        let l3 = recv(&rx, "cs-props rev3 page-only");
+        assert!(
+            l3.starts_with("ok rev=3 mode=page-only page=1 ") && l3.contains("commit=skipped"),
+            "catalog-free /Properties ColorSpace must stay on fast page-only path, got: {l3}"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("main.pdf")).unwrap(),
+            pdf_v0,
+            "page-only warm save must not write durable PDF"
+        );
+        stop_watch(guard, reader);
+    }
+
+    // 2. Clean viewer-catalog document in --watch --page-only: warm edit verifies
+    // the full tail in memory with zero durable writes and reports mode=page-only-verified.
+    {
+        let dir = root.join("viewer-catalog-page-only");
+        std::fs::create_dir_all(&dir).unwrap();
+        let clean_v0 = "\\documentclass{article}\n\
+            \\pdfcatalog{/PageMode /UseNone}\n\
+            \\begin{document}\n\
+            Header line.\n\
+            Page one V0.\n\
+            \\newpage\n\
+            Page two tail V0.\n\
+            \\end{document}\n";
+        std::fs::write(dir.join("main.tex"), clean_v0).unwrap();
+        let seed_run = Command::new(pdflatex_rs_bin())
+            .current_dir(&dir)
+            .args([
+                &format!("-fmt={}", fmt.display()),
+                "-progname=pdflatex",
+                "-interaction=nonstopmode",
+                "main.tex",
+            ])
+            .output()
+            .expect("seed viewer-cat aux");
+        assert!(seed_run.status.success(), "seed viewer-cat aux failed");
+        let po_png = root.join("viewer-cat-po.png");
+        let (guard, rx, reader) = spawn_watch(&dir, &po_png, true);
+        let l1 = recv(&rx, "viewer-cat rev1");
+        assert!(l1.starts_with("ok rev=1 mode=fresh page=1 "), "{l1}");
+        let pdf_v0 = std::fs::read(dir.join("main.pdf")).unwrap();
+        let png_v0 = std::fs::read(&po_png).unwrap();
+
+        let clean_v1 = clean_v0.replace("Page one V0.", "Page one V1.");
+        std::fs::write(dir.join("main.tex"), &clean_v1).unwrap();
+        let l2 = recv(&rx, "viewer-cat rev2");
+        assert!(
+            l2.starts_with("ok rev=2 mode=page-only-verified page=1 ")
+                && l2.contains("commit=skipped"),
+            "viewer-catalog page-only edit must report mode=page-only-verified commit=skipped, got: {l2}"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("main.pdf")).unwrap(),
+            pdf_v0,
+            "page-only-verified must perform zero durable PDF writes"
+        );
+        assert_ne!(
+            std::fs::read(&po_png).unwrap(),
+            png_v0,
+            "page-only-verified must publish updated PNG pixels"
+        );
+        stop_watch(guard, reader);
+    }
+
+    // 3. All 5 late-tail bypasses (encoded /Properti#65s, stamp annotation /OC,
+    // indirect /XObject dict, nested raw Form XObject /OC, and plain-page late
+    // \pdfpagesattr={/Rotate 90}) must fail closed in --watch --page-only
+    // (including exact-target p1 cache), preserving rev=1 PNG and durable PDF,
+    // and recover cleanly when fixed.
+    let bypass_cases: [(&str, &str, &str); 5] = [
+        (
+            "encoded_properties",
+            "\\documentclass{article}\n\
+             \\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\
+             \\immediate\\pdfobj{<< /Type /OCG /Name (Layer) >>}\n\
+             \\edef\\layerobj{\\the\\pdflastobj}\n\
+             \\pdfcatalog{/PageMode /UseNone}\n\
+             \\begin{document}\n\
+             \\edef\\layerprops{/Properti\\string#65s << /Hidden \\layerobj\\space 0 R >>}\n\
+             \\pdfpageresources=\\expandafter{\\layerprops}\n\
+             Before CLEAN.\n\\pdfliteral direct{/OC /Hidden BDC}\nHIDDEN.\n\\pdfliteral direct{EMC}\nAfter.\n\
+             \\newpage\nSecond page.\n\\end{document}\n",
+            "\\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\nSecond page.",
+        ),
+        (
+            "annotation",
+            "\\documentclass{article}\n\
+             \\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\
+             \\immediate\\pdfobj{<< /Type /OCG /Name (Layer) >>}\n\
+             \\edef\\layerobj{\\the\\pdflastobj}\n\
+             \\pdfcatalog{/PageMode /UseNone}\n\
+             \\begin{document}\n\
+             \\immediate\\pdfobj stream attr {/Type /XObject /Subtype /Form /BBox [0 0 120 20]} {q 1 0 0 rg 0 0 120 20 re f Q}\n\
+             \\edef\\appobj{\\the\\pdflastobj}\n\
+             Before CLEAN.\\par\\vspace{30pt}\n\
+             \\pdfannot width 120bp height 20bp depth 0pt {/Subtype /Stamp /F 4 /OC \\layerobj\\space 0 R /AP << /N \\appobj\\space 0 R >>}\\hskip120bp .\\par\n\
+             \\newpage\nSecond page.\n\\end{document}\n",
+            "\\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\nSecond page.",
+        ),
+        (
+            "indirect_xobjects",
+            "\\documentclass{article}\n\
+             \\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\
+             \\immediate\\pdfobj{<< /Type /OCG /Name (Layer) >>}\n\
+             \\edef\\layerobj{\\the\\pdflastobj}\n\
+             \\pdfcatalog{/PageMode /UseNone}\n\
+             \\begin{document}\n\
+             \\immediate\\pdfobj stream attr {/Type /XObject /Subtype /Form /BBox [0 0 120 20] /OC \\layerobj\\space 0 R} {q 1 0 0 rg 0 0 120 20 re f Q}\n\
+             \\edef\\formobj{\\the\\pdflastobj}\n\
+             \\immediate\\pdfobj{<< /Off \\formobj\\space 0 R >>}\n\
+             \\edef\\xobjres{\\the\\pdflastobj}\n\
+             \\edef\\layerprops{/XObject \\xobjres\\space 0 R}\n\
+             \\pdfpageresources=\\expandafter{\\layerprops}\n\
+             Before CLEAN.\n\\pdfliteral direct{q 1 0 0 1 300 400 cm /Off Do Q}\nAfter.\n\
+             \\newpage\nSecond page.\n\\end{document}\n",
+            "\\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\nSecond page.",
+        ),
+        (
+            "nested_raw",
+            "\\documentclass{article}\n\
+             \\pdfcompresslevel=0\n\\pdfobjcompresslevel=0\n\
+             \\immediate\\pdfobj{<< /Type /OCG /Name (Layer) >>}\n\
+             \\edef\\layerobj{\\the\\pdflastobj}\n\
+             \\pdfcatalog{/PageMode /UseNone}\n\
+             \\begin{document}\n\
+             \\immediate\\pdfobj stream attr {/Type /XObject /Subtype /Form /BBox [0 0 120 20] /OC \\layerobj\\space 0 R} {q 1 0 0 rg 0 0 120 20 re f Q}\n\
+             \\edef\\formobj{\\the\\pdflastobj}\n\
+             \\immediate\\pdfobj stream attr {/Type /XObject /Subtype /Form /BBox [0 0 120 20] /Resources << /XObject << /Inner \\formobj\\space 0 R >> >>} {q /Inner Do Q}\n\
+             \\edef\\outerobj{\\the\\pdflastobj}\n\
+             \\edef\\layerprops{/XObject << /Off \\outerobj\\space 0 R >>}\n\
+             \\pdfpageresources=\\expandafter{\\layerprops}\n\
+             Before CLEAN.\n\\pdfliteral direct{q 1 0 0 1 300 400 cm /Off Do Q}\nAfter.\n\
+             \\newpage\nSecond page.\n\\end{document}\n",
+            "\\pdfcatalog{/OCProperties << /OCGs [\\layerobj\\space 0 R] /D << /BaseState /OFF /OFF [\\layerobj\\space 0 R] >> >>}\nSecond page.",
+        ),
+        (
+            "late_rotation",
+            "\\documentclass{article}\n\
+             \\pdfcatalog{/PageMode /UseNone}\n\
+             \\begin{document}\n\
+             Before CLEAN.\n\
+             \\newpage\nSecond page.\n\\end{document}\n",
+            "\\pdfpagesattr={/Rotate 90}\nSecond page.",
+        ),
+    ];
+
+    for (name, clean_tex, late_page2) in bypass_cases {
+        let dir = root.join(format!("bypass-{name}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let main_tex = dir.join("main.tex");
+        std::fs::write(&main_tex, clean_tex).unwrap();
+        let out_png = root.join(format!("bypass-{name}.png"));
+
+        let (guard, rx, reader) = spawn_watch(&dir, &out_png, true);
+        let l1 = recv(&rx, &format!("{name} rev1"));
+        assert!(l1.starts_with("ok rev=1 mode=fresh page=1 "), "{name}: {l1}");
+        let png_v0 = std::fs::read(&out_png).unwrap();
+        let pdf_v0 = std::fs::read(dir.join("main.pdf")).unwrap();
+
+        let late_tex = clean_tex.replace("Second page.", late_page2);
+        std::fs::write(&main_tex, &late_tex).unwrap();
+        let l2 = recv(&rx, &format!("{name} rev2"));
+        assert!(
+            l2.starts_with("error rev=2 reason=preview-export preserved=true"),
+            "{name}: page-only must refuse late tail bypass instead of publishing stale PNG, got: {l2}"
+        );
+        assert_eq!(
+            std::fs::read(&out_png).unwrap(),
+            png_v0,
+            "{name}: rev1 PNG must stay preserved on refusal"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("main.pdf")).unwrap(),
+            pdf_v0,
+            "{name}: durable PDF must stay untouched on page-only refusal"
+        );
+
+        let fixed_tex = clean_tex.replace("Before CLEAN.", "Before FIXED.");
+        std::fs::write(&main_tex, &fixed_tex).unwrap();
+        let l3 = recv(&rx, &format!("{name} rev3"));
+        assert!(
+            l3.starts_with("ok rev=3 mode=fresh page=1 "),
+            "{name}: recovery after dropped warm pool must rebuild fresh cleanly, got: {l3}"
+        );
+        assert_ne!(
+            std::fs::read(&out_png).unwrap(),
+            png_v0,
+            "{name}: recovered preview must update PNG"
+        );
+        assert_png_matches_pdf_page(
+            &out_png,
+            &dir.join("main.pdf"),
+            1,
+            150,
+            using_worker,
+            &format!("{name} rev3 recovery"),
+        );
+
+        stop_watch(guard, reader);
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}

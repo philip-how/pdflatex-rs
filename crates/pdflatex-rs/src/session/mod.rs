@@ -98,7 +98,8 @@ pub(crate) use preview::{
     RetainedPreviewRefreshError, RetainedPreviewRefreshTimings, RetainedPreviewTimings,
     RetainedRefreshCancelled, RetainedRefreshContinueError, RetainedRefreshDisposition,
     RetainedRefreshFinishTimings, RetainedRefreshPlan, RetainedRefreshPlanError,
-    RetainedRefreshStagePoint, preview_page_from_retention,
+    RetainedRefreshStagePoint, check_completed_document_preview_semantics,
+    preview_page_from_retention,
     preview_page_from_retention_allowing_exact_target, preview_page_from_retention_cached,
     preview_page_from_retention_cached_allowing_exact_target,
     preview_page_from_retention_with_refresh,
@@ -1176,6 +1177,27 @@ impl CompileAttempt {
         if self.vm.done || self.vm.fatal || self.vm.pdf_aborted || self.status.exit_failure {
             return Err(CommitError::FatalAttempt);
         }
+        self.verify_preview_current_inner()
+    }
+
+    /// Verify that a tail-finished (uncommitted) attempt's admitted edit epoch,
+    /// readset, late observations, continuity ticket, and verified local world
+    /// are still current right now, without writing any durable outputs. Used
+    /// by `--page-only` verified-tail preview before discarding the finished
+    /// attempt and publishing the target page PNG.
+    pub(crate) fn verify_finished_preview_current(&mut self) -> Result<(), CommitError> {
+        if self.phase != AttemptPhase::Finished {
+            return Err(CommitError::ContinuityNotReady {
+                reason: "page-only verified preview attempt did not finish cleanly".into(),
+            });
+        }
+        if self.vm.fatal || self.vm.pdf_aborted || self.status.exit_failure {
+            return Err(CommitError::FatalAttempt);
+        }
+        self.verify_preview_current_inner()
+    }
+
+    fn verify_preview_current_inner(&mut self) -> Result<(), CommitError> {
         if let Some(layer) = self.vm.host.attempt_layer_mut() {
             layer.revalidate_edit_guard()?;
         }

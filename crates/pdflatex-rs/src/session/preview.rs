@@ -21,11 +21,16 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::cmd::{
+    LEFT_BRACE, LETTER, MATH_SHIFT, OTHER_CHAR, RIGHT_BRACE, SPACER, SUB_MARK, SUP_MARK, TAB_MARK,
+};
 use crate::eqtb::{
     PDF_COMPRESS_LEVEL_CODE, PDF_DRAFTMODE_CODE, PDF_GEN_TOUNICODE_CODE, PDF_MAJOR_VERSION_CODE,
     PDF_MINOR_VERSION_CODE, PDF_OMIT_CHARSET_CODE, PDF_OUTPUT_CODE, PDF_PAGES_ATTR_LOC,
 };
+use crate::ids::TokenList;
 use crate::pdf::PdfObjId;
+use crate::token::TokenKind;
 
 use super::continuity::ContinuityError;
 use super::edit::EditedInput;
@@ -66,6 +71,13 @@ pub(crate) struct PausedPagePreview {
     /// DeviceGray/monochrome (no color/image/form/annotation/custom resources,
     /// Type 1 fonts only, and only DeviceGray `g`/`G` literals in `[0, 1]`).
     pub(crate) monochrome_only: bool,
+    /// True when the exported preview admitted viewer-only document catalog
+    /// metadata (`\pdfcatalog` or `openaction`). Because a later suffix after
+    /// the target page can still append drawing-affecting document semantics
+    /// (such as `\pdfcatalog{/OCProperties ...}` or `\pdfpagesattr`), even
+    /// `--page-only` watch runs must verify the full tail in memory before
+    /// publishing this preview.
+    pub(crate) requires_tail_verification: bool,
 }
 
 /// Typed fail-closed refusal for paused-owner one-page preview export.
@@ -961,8 +973,8 @@ impl<'pool> PendingRetainedRefresh<'pool> {
     pub(crate) fn finish_and_promote(self, session: &Session) -> RetainedRefreshDisposition {
         match self.finish_and_promote_inner(session, false, None) {
             CleanTailFinish::Disposition(disposition) => disposition,
-            CleanTailFinish::TexError { .. } => {
-                unreachable!("require_clean_exit=false never returns CleanTailFinish::TexError")
+            CleanTailFinish::TexError { .. } | CleanTailFinish::PreviewSemanticsUnsafe { .. } => {
+                unreachable!("require_clean_exit=false never returns TexError or PreviewSemanticsUnsafe")
             }
         }
     }
@@ -1132,6 +1144,19 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                 staged_cancelled,
                 timings,
             };
+        }
+        if require_clean_exit {
+            if let Some(reason) = owner.completed_preview_semantics_error() {
+                let reason = reason.to_string();
+                let staged_cancelled = stage_guard.cancel();
+                let status = owner.discard();
+                return CleanTailFinish::PreviewSemanticsUnsafe {
+                    reason,
+                    status,
+                    staged_cancelled,
+                    timings,
+                };
+            }
         }
 
         let t_commit = Instant::now();
@@ -1399,6 +1424,16 @@ pub(crate) enum CleanTailFinish {
     TexError {
         status: AttemptStatus,
         terminal_bytes: Option<Vec<u8>>,
+        staged_cancelled: bool,
+        timings: RetainedRefreshFinishTimings,
+    },
+    /// Tail continuation introduced document-level PDF semantics (such as late
+    /// `\pdfcatalog{/OCProperties ...}` or late `\pdfpagesattr`) that invalidate
+    /// the pre-tail one-page preview; commit was skipped, the staged set was
+    /// cancelled, and prior durable outputs were preserved.
+    PreviewSemanticsUnsafe {
+        reason: String,
+        status: AttemptStatus,
         staged_cancelled: bool,
         timings: RetainedRefreshFinishTimings,
     },
@@ -1790,6 +1825,14 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
 }
 
 impl CompileAttempt {
+    /// If the completed document introduced document-level PDF semantics that
+    /// invalidate an earlier paused one-page preview (e.g. late `/OCProperties`,
+    /// late `\pdfpagesattr`, late `\pdfnames`/`\pdftrailer`, or unsafe
+    /// `openaction`), returns the refusal reason.
+    pub(crate) fn completed_preview_semantics_error(&self) -> Option<&str> {
+        self.vm.completed_preview_semantics_error.as_deref()
+    }
+
     /// Export standalone one-page PDF bytes for the last actually shipped page
     /// of this paused attempt, without mutating the live owner, cloning the
     /// full VM, staging, promoting, publishing, or writing files.
@@ -1988,16 +2031,10 @@ impl CompileAttempt {
                 "non-empty \\pdfpagesattr inherited page attributes cannot be established by one-page preview".into(),
             ));
         }
-        if self
-            .vm
-            .pdf_meta
-            .catalog_toks
-            .as_ref()
-            .is_some_and(|toks| !toks.is_empty())
-        {
-            return Err(PreviewExportError::UnsupportedSemantics(
-                "non-empty \\pdfcatalog tokens may affect page drawing semantics".into(),
-            ));
+        let preview_catalog_toks =
+            validated_preview_catalog_tokens(self.vm.pdf_meta.catalog_toks.as_ref())?;
+        if let Some(action_id) = self.vm.pdf_meta.catalog_openaction {
+            validate_preview_openaction(&self.vm.state.pdf_objects, action_id)?;
         }
         if self
             .vm
@@ -2124,6 +2161,7 @@ impl CompileAttempt {
                 &self.vm.pdf.glyph_to_unicode,
                 font_attrs,
                 omit_charset,
+                preview_catalog_toks.as_deref(),
                 resource_cache,
             )
             .map_err(PreviewExportError::Finalization)?
@@ -2146,12 +2184,16 @@ impl CompileAttempt {
                         &mut preview_font_cache,
                         font_attrs,
                         omit_charset,
+                        preview_catalog_toks.as_deref(),
                         resource_cache,
                     )
                     .map_err(PreviewExportError::Finalization)?;
                 (bytes, false)
             }
         };
+
+        let requires_tail_verification =
+            preview_catalog_toks.is_some() || self.vm.pdf_meta.catalog_openaction.is_some();
 
         Ok(PausedPagePreview {
             bytes,
@@ -2163,6 +2205,7 @@ impl CompileAttempt {
             continuity_generation,
             viewport_size_bp,
             monochrome_only,
+            requires_tail_verification,
         })
     }
 }
@@ -2188,6 +2231,610 @@ fn generated_media_box_whole_points(body: &[u8]) -> Option<[u32; 2]> {
 
 fn is_pdf_ws(byte: u8) -> bool {
     matches!(byte, b' ' | b'\n' | b'\r' | b'\t' | 0x00 | 0x0c)
+}
+
+fn is_safe_catalog_ws(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\n' | b'\r' | b'\t' | 0x0c)
+}
+
+fn parse_plain_ascii_pdf_name<'a>(bytes: &'a [u8], pos: &mut usize) -> Option<&'a [u8]> {
+    if bytes.get(*pos) != Some(&b'/') {
+        return None;
+    }
+    let start = *pos;
+    *pos += 1;
+    let name_start = *pos;
+    while let Some(&b) = bytes.get(*pos) {
+        if b.is_ascii_alphabetic() {
+            *pos += 1;
+        } else {
+            break;
+        }
+    }
+    if *pos == name_start {
+        return None;
+    }
+    if let Some(&next) = bytes.get(*pos) {
+        if !is_safe_catalog_ws(next) && next != b'/' {
+            return None;
+        }
+    }
+    Some(&bytes[start..*pos])
+}
+
+/// Validate `\pdfcatalog` tokens for one-page preview export and return their
+/// exact raw PDF dictionary bytes to emit verbatim (never stripped).
+///
+/// Only self-contained, non-drawing viewer-UI catalog entries (`/PageMode` and
+/// `/PageLayout` with standard ISO 32000-1 Table 28 name values, at most once
+/// each, composed exclusively of plain character tokens without control
+/// sequences, macro parameters, `#` hex escapes, comments, or indirect
+/// references) are admitted. Every other `\pdfcatalog` payload fails closed.
+pub(super) fn validated_preview_catalog_tokens(
+    catalog_toks: Option<&TokenList>,
+) -> Result<Option<Vec<u8>>, PreviewExportError> {
+    let Some(toks) = catalog_toks else {
+        return Ok(None);
+    };
+    if toks.is_empty() {
+        return Ok(None);
+    }
+    let reject = || {
+        PreviewExportError::UnsupportedSemantics(
+            "non-empty \\pdfcatalog tokens may affect page drawing semantics".into(),
+        )
+    };
+    if toks.len() > 4096 {
+        return Err(reject());
+    }
+
+    let mut bytes = Vec::with_capacity(toks.len());
+    for &tok in toks.as_slice() {
+        match tok.kind() {
+            TokenKind::Char(
+                LEFT_BRACE | RIGHT_BRACE | MATH_SHIFT | TAB_MARK | SUP_MARK | SUB_MARK | SPACER
+                | LETTER | OTHER_CHAR,
+                byte,
+            ) if byte.is_ascii() && byte != 0 => bytes.push(byte),
+            _ => return Err(reject()),
+        }
+    }
+
+    let mut pos = 0usize;
+    let mut seen_page_mode = false;
+    let mut seen_page_layout = false;
+    while pos < bytes.len() && is_safe_catalog_ws(bytes[pos]) {
+        pos += 1;
+    }
+    while pos < bytes.len() {
+        let key = parse_plain_ascii_pdf_name(&bytes, &mut pos).ok_or_else(reject)?;
+        while pos < bytes.len() && is_safe_catalog_ws(bytes[pos]) {
+            pos += 1;
+        }
+        let val = parse_plain_ascii_pdf_name(&bytes, &mut pos).ok_or_else(reject)?;
+        match (key, val) {
+            (
+                b"/PageMode",
+                b"/UseNone" | b"/UseOutlines" | b"/UseThumbs" | b"/FullScreen" | b"/UseAttachments",
+            ) => {
+                if seen_page_mode {
+                    return Err(reject());
+                }
+                seen_page_mode = true;
+            }
+            (
+                b"/PageLayout",
+                b"/SinglePage"
+                | b"/OneColumn"
+                | b"/TwoColumnLeft"
+                | b"/TwoColumnRight"
+                | b"/TwoPageLeft"
+                | b"/TwoPageRight",
+            ) => {
+                if seen_page_layout {
+                    return Err(reject());
+                }
+                seen_page_layout = true;
+            }
+            _ => return Err(reject()),
+        }
+        while pos < bytes.len() && is_safe_catalog_ws(bytes[pos]) {
+            pos += 1;
+        }
+    }
+
+    Ok(Some(bytes))
+}
+
+fn skip_safe_ws(bytes: &[u8], pos: &mut usize) {
+    while *pos < bytes.len() && is_safe_catalog_ws(bytes[*pos]) {
+        *pos += 1;
+    }
+}
+
+fn consume_bytes(bytes: &[u8], pos: &mut usize, lit: &[u8]) -> bool {
+    if bytes[*pos..].starts_with(lit) {
+        *pos += lit.len();
+        true
+    } else {
+        false
+    }
+}
+
+fn parse_uint(bytes: &[u8], pos: &mut usize) -> Option<u32> {
+    let start = *pos;
+    while *pos < bytes.len() && bytes[*pos].is_ascii_digit() {
+        *pos += 1;
+    }
+    if *pos == start {
+        return None;
+    }
+    std::str::from_utf8(&bytes[start..*pos]).ok()?.parse().ok()
+}
+
+fn parse_pdf_number(bytes: &[u8], pos: &mut usize) -> bool {
+    let start = *pos;
+    if matches!(bytes.get(*pos), Some(b'+' | b'-')) {
+        *pos += 1;
+    }
+    let mut digits = 0usize;
+    while *pos < bytes.len() && bytes[*pos].is_ascii_digit() {
+        *pos += 1;
+        digits += 1;
+    }
+    if bytes.get(*pos) == Some(&b'.') {
+        *pos += 1;
+        while *pos < bytes.len() && bytes[*pos].is_ascii_digit() {
+            *pos += 1;
+            digits += 1;
+        }
+    }
+    if digits == 0 {
+        *pos = start;
+        return false;
+    }
+    if let Some(&next) = bytes.get(*pos) {
+        if !is_safe_catalog_ws(next) && !is_pdf_delim(next) {
+            *pos = start;
+            return false;
+        }
+    }
+    true
+}
+
+fn parse_pdf_number_or_null(bytes: &[u8], pos: &mut usize) -> bool {
+    if consume_bytes(bytes, pos, b"null") {
+        if let Some(&next) = bytes.get(*pos) {
+            if !is_safe_catalog_ws(next) && !is_pdf_delim(next) {
+                *pos -= 4;
+                return false;
+            }
+        }
+        return true;
+    }
+    parse_pdf_number(bytes, pos)
+}
+
+fn parse_pdf_literal_string(bytes: &[u8], pos: &mut usize) -> bool {
+    if bytes.get(*pos) != Some(&b'(') {
+        return false;
+    }
+    *pos += 1;
+    let mut depth = 1usize;
+    while *pos < bytes.len() {
+        match bytes[*pos] {
+            b'\\' => {
+                *pos += 1;
+                if *pos >= bytes.len() {
+                    return false;
+                }
+                *pos += 1;
+            }
+            b'(' => {
+                depth += 1;
+                *pos += 1;
+            }
+            b')' => {
+                depth -= 1;
+                *pos += 1;
+                if depth == 0 {
+                    return true;
+                }
+            }
+            _ => *pos += 1,
+        }
+    }
+    false
+}
+
+fn parse_pdf_hex_string(bytes: &[u8], pos: &mut usize) -> bool {
+    if bytes.get(*pos) != Some(&b'<') || bytes.get(*pos + 1) == Some(&b'<') {
+        return false;
+    }
+    *pos += 1;
+    while *pos < bytes.len() {
+        let b = bytes[*pos];
+        if b == b'>' {
+            *pos += 1;
+            return true;
+        }
+        if b.is_ascii_hexdigit() || is_safe_catalog_ws(b) {
+            *pos += 1;
+        } else {
+            return false;
+        }
+    }
+    false
+}
+
+fn parse_pdf_name_in_dict<'a>(bytes: &'a [u8], pos: &mut usize) -> Option<&'a [u8]> {
+    if bytes.get(*pos) != Some(&b'/') {
+        return None;
+    }
+    let start = *pos;
+    *pos += 1;
+    let name_start = *pos;
+    while let Some(&b) = bytes.get(*pos) {
+        if b.is_ascii_alphabetic() {
+            *pos += 1;
+        } else {
+            break;
+        }
+    }
+    if *pos == name_start {
+        return None;
+    }
+    if let Some(&next) = bytes.get(*pos) {
+        if !is_safe_catalog_ws(next) && !is_pdf_delim(next) {
+            return None;
+        }
+    }
+    Some(&bytes[start..*pos])
+}
+
+/// Strictly parse an ISO 32000-1 Table 159 self-contained `/PageLabels`
+/// number tree (`<< /Nums [ (<int> << (/S /D|/R|/r|/A|/a | /P (...)|<hex> | /St <pos-int>)* >>)* ] >>`)
+/// with zero indirect references, comments, or unknown keys.
+fn parse_safe_page_labels_dict(bytes: &[u8], pos: &mut usize) -> bool {
+    skip_safe_ws(bytes, pos);
+    if !consume_bytes(bytes, pos, b"<<") {
+        return false;
+    }
+    skip_safe_ws(bytes, pos);
+    if parse_pdf_name_in_dict(bytes, pos) != Some(b"/Nums") {
+        return false;
+    }
+    skip_safe_ws(bytes, pos);
+    if !consume_bytes(bytes, pos, b"[") {
+        return false;
+    }
+    loop {
+        skip_safe_ws(bytes, pos);
+        if consume_bytes(bytes, pos, b"]") {
+            break;
+        }
+        if parse_uint(bytes, pos).is_none() {
+            return false;
+        }
+        skip_safe_ws(bytes, pos);
+        if !consume_bytes(bytes, pos, b"<<") {
+            return false;
+        }
+        let mut seen_s = false;
+        let mut seen_p = false;
+        let mut seen_st = false;
+        loop {
+            skip_safe_ws(bytes, pos);
+            if consume_bytes(bytes, pos, b">>") {
+                break;
+            }
+            let Some(k) = parse_pdf_name_in_dict(bytes, pos) else {
+                return false;
+            };
+            skip_safe_ws(bytes, pos);
+            match k {
+                b"/S" => {
+                    if seen_s {
+                        return false;
+                    }
+                    let Some(style) = parse_pdf_name_in_dict(bytes, pos) else {
+                        return false;
+                    };
+                    if !matches!(style, b"/D" | b"/R" | b"/r" | b"/A" | b"/a") {
+                        return false;
+                    }
+                    seen_s = true;
+                }
+                b"/P" => {
+                    if seen_p {
+                        return false;
+                    }
+                    if !(parse_pdf_literal_string(bytes, pos) || parse_pdf_hex_string(bytes, pos)) {
+                        return false;
+                    }
+                    seen_p = true;
+                }
+                b"/St" => {
+                    if seen_st {
+                        return false;
+                    }
+                    let Some(start_num) = parse_uint(bytes, pos) else {
+                        return false;
+                    };
+                    if start_num == 0 {
+                        return false;
+                    }
+                    seen_st = true;
+                }
+                _ => return false,
+            }
+        }
+    }
+    skip_safe_ws(bytes, pos);
+    consume_bytes(bytes, pos, b">>")
+}
+
+/// Validate `\pdfcatalog` tokens on a *completed* document before committed
+/// preview publication. In addition to pause-time `/PageMode` and `/PageLayout`,
+/// allows self-contained `/PageLabels` number trees (which `hyperref` appends
+/// in `\AddToHook{enddocument/afteraux}` and which never affect page drawing).
+/// Rejects `/OCProperties`, `/OutputIntents`, `/AcroForm`, `/NeedsRendering`,
+/// `/ViewerPreferences`, indirect references, duplicate keys, comments, etc.
+pub(super) fn validated_completed_catalog_tokens(
+    catalog_toks: Option<&TokenList>,
+) -> Result<(), PreviewExportError> {
+    let Some(toks) = catalog_toks else {
+        return Ok(());
+    };
+    if toks.is_empty() {
+        return Ok(());
+    }
+    let reject = || {
+        PreviewExportError::UnsupportedSemantics(
+            "non-empty \\pdfcatalog tokens may affect page drawing semantics".into(),
+        )
+    };
+    if toks.len() > 65536 {
+        return Err(reject());
+    }
+
+    let mut bytes = Vec::with_capacity(toks.len());
+    for &tok in toks.as_slice() {
+        match tok.kind() {
+            TokenKind::Char(
+                LEFT_BRACE | RIGHT_BRACE | MATH_SHIFT | TAB_MARK | SUP_MARK | SUB_MARK | SPACER
+                | LETTER | OTHER_CHAR,
+                byte,
+            ) if byte.is_ascii() && byte != 0 => bytes.push(byte),
+            _ => return Err(reject()),
+        }
+    }
+
+    let mut pos = 0usize;
+    let mut seen_page_mode = false;
+    let mut seen_page_layout = false;
+    let mut seen_page_labels = false;
+    skip_safe_ws(&bytes, &mut pos);
+    while pos < bytes.len() {
+        let key = parse_pdf_name_in_dict(&bytes, &mut pos).ok_or_else(reject)?;
+        skip_safe_ws(&bytes, &mut pos);
+        match key {
+            b"/PageMode" => {
+                if seen_page_mode {
+                    return Err(reject());
+                }
+                let val = parse_pdf_name_in_dict(&bytes, &mut pos).ok_or_else(reject)?;
+                if !matches!(
+                    val,
+                    b"/UseNone"
+                        | b"/UseOutlines"
+                        | b"/UseThumbs"
+                        | b"/FullScreen"
+                        | b"/UseAttachments"
+                ) {
+                    return Err(reject());
+                }
+                seen_page_mode = true;
+            }
+            b"/PageLayout" => {
+                if seen_page_layout {
+                    return Err(reject());
+                }
+                let val = parse_pdf_name_in_dict(&bytes, &mut pos).ok_or_else(reject)?;
+                if !matches!(
+                    val,
+                    b"/SinglePage"
+                        | b"/OneColumn"
+                        | b"/TwoColumnLeft"
+                        | b"/TwoColumnRight"
+                        | b"/TwoPageLeft"
+                        | b"/TwoPageRight"
+                ) {
+                    return Err(reject());
+                }
+                seen_page_layout = true;
+            }
+            b"/PageLabels" => {
+                if seen_page_labels || !parse_safe_page_labels_dict(&bytes, &mut pos) {
+                    return Err(reject());
+                }
+                seen_page_labels = true;
+            }
+            _ => return Err(reject()),
+        }
+        skip_safe_ws(&bytes, &mut pos);
+    }
+    Ok(())
+}
+
+/// Audit a `\pdfcatalog ... openaction ...` action object.
+///
+/// One-page visual preview suppresses `/OpenAction` navigation (as documented
+/// for the visual-only preview seam), so only pure internal `/S /GoTo`
+/// navigation destinations (`<< /S /GoTo /D ... >>` with no `/Next`, `/F`,
+/// `/JavaScript`, `/SetOCGState`, `/Launch`, `/URI`, `/Hide`, or other keys)
+/// are admitted. Arbitrary `openaction user {...}` or side-effecting actions
+/// fail closed.
+pub(super) fn validate_preview_openaction(
+    objects: &crate::pdf::object::ObjectStore,
+    action_id: PdfObjId,
+) -> Result<(), PreviewExportError> {
+    let reject = || {
+        PreviewExportError::UnsupportedSemantics(
+            "unsupported \\pdfcatalog openaction (only internal /GoTo navigation is admitted by one-page preview)".into(),
+        )
+    };
+    if !objects.object_used(action_id) {
+        return Err(reject());
+    }
+    let body = objects.object_body(action_id).ok_or_else(reject)?;
+    if !validate_safe_goto_action_bytes(&body) {
+        return Err(reject());
+    }
+    Ok(())
+}
+
+fn validate_safe_goto_action_bytes(bytes: &[u8]) -> bool {
+    let mut pos = 0usize;
+    skip_safe_ws(bytes, &mut pos);
+    if !consume_bytes(bytes, &mut pos, b"<<") {
+        return false;
+    }
+    let mut seen_s = false;
+    let mut seen_d = false;
+    loop {
+        skip_safe_ws(bytes, &mut pos);
+        if consume_bytes(bytes, &mut pos, b">>") {
+            break;
+        }
+        let Some(key) = parse_pdf_name_in_dict(bytes, &mut pos) else {
+            return false;
+        };
+        skip_safe_ws(bytes, &mut pos);
+        match key {
+            b"/S" => {
+                if seen_s || parse_pdf_name_in_dict(bytes, &mut pos) != Some(b"/GoTo") {
+                    return false;
+                }
+                seen_s = true;
+            }
+            b"/D" => {
+                if seen_d {
+                    return false;
+                }
+                if consume_bytes(bytes, &mut pos, b"[") {
+                    skip_safe_ws(bytes, &mut pos);
+                    if parse_uint(bytes, &mut pos).is_none() {
+                        return false;
+                    }
+                    skip_safe_ws(bytes, &mut pos);
+                    if parse_uint(bytes, &mut pos) != Some(0) {
+                        return false;
+                    }
+                    skip_safe_ws(bytes, &mut pos);
+                    if !consume_bytes(bytes, &mut pos, b"R") {
+                        return false;
+                    }
+                    skip_safe_ws(bytes, &mut pos);
+                    let Some(fit) = parse_pdf_name_in_dict(bytes, &mut pos) else {
+                        return false;
+                    };
+                    match fit {
+                        b"/Fit" | b"/FitB" => {}
+                        b"/FitH" | b"/FitV" | b"/FitBH" | b"/FitBV" => {
+                            skip_safe_ws(bytes, &mut pos);
+                            if bytes.get(pos) != Some(&b']')
+                                && !parse_pdf_number_or_null(bytes, &mut pos)
+                            {
+                                return false;
+                            }
+                        }
+                        b"/XYZ" => {
+                            for _ in 0..3 {
+                                skip_safe_ws(bytes, &mut pos);
+                                if !parse_pdf_number_or_null(bytes, &mut pos) {
+                                    return false;
+                                }
+                            }
+                        }
+                        b"/FitR" => {
+                            for _ in 0..4 {
+                                skip_safe_ws(bytes, &mut pos);
+                                if !parse_pdf_number(bytes, &mut pos) {
+                                    return false;
+                                }
+                            }
+                        }
+                        _ => return false,
+                    }
+                    skip_safe_ws(bytes, &mut pos);
+                    if !consume_bytes(bytes, &mut pos, b"]") {
+                        return false;
+                    }
+                } else if bytes.get(pos) == Some(&b'(') {
+                    if !parse_pdf_literal_string(bytes, &mut pos) {
+                        return false;
+                    }
+                } else if parse_uint(bytes, &mut pos).is_some() {
+                    skip_safe_ws(bytes, &mut pos);
+                    if parse_uint(bytes, &mut pos) != Some(0) {
+                        return false;
+                    }
+                    skip_safe_ws(bytes, &mut pos);
+                    if !consume_bytes(bytes, &mut pos, b"R") {
+                        return false;
+                    }
+                } else {
+                    return false;
+                }
+                seen_d = true;
+            }
+            _ => return false,
+        }
+    }
+    skip_safe_ws(bytes, &mut pos);
+    pos == bytes.len() && seen_s && seen_d
+}
+
+/// Evaluate document-level preview semantics right before `finish_pdf_output`
+/// consumes `vm.pdf_meta`, so committed preview publication can fail closed if
+/// tail execution after the preview pause added unsafe document semantics (e.g.
+/// late `\pdfcatalog{/OCProperties ...}`, late `\pdfpagesattr`, late `\pdfnames`,
+/// late `\pdftrailer`, or unsafe `openaction`).
+pub(crate) fn check_completed_document_preview_semantics(vm: &crate::Vm) -> Result<(), String> {
+    if !vm.eqtb.toks_par(PDF_PAGES_ATTR_LOC).is_empty() {
+        return Err(
+            "non-empty \\pdfpagesattr inherited page attributes cannot be established by one-page preview".into(),
+        );
+    }
+    let unwrap_reason = |err: PreviewExportError| match err {
+        PreviewExportError::UnsupportedSemantics(reason) => reason,
+        other => other.to_string(),
+    };
+    validated_completed_catalog_tokens(vm.pdf_meta.catalog_toks.as_ref())
+        .map_err(unwrap_reason)?;
+    if let Some(action_id) = vm.pdf_meta.catalog_openaction {
+        validate_preview_openaction(&vm.state.pdf_objects, action_id).map_err(unwrap_reason)?;
+    }
+    if vm
+        .pdf_meta
+        .names_toks
+        .as_ref()
+        .is_some_and(|toks| !toks.is_empty())
+    {
+        return Err("non-empty \\pdfnames tokens are unsupported by one-page preview".into());
+    }
+    if vm
+        .pdf_meta
+        .trailer_toks
+        .as_ref()
+        .is_some_and(|toks| !toks.is_empty())
+    {
+        return Err("non-empty \\pdftrailer tokens are unsupported by one-page preview".into());
+    }
+    // Image color spaces are checked at the pause. Images registered
+    // only afterward do not affect the already shipped page.
+    Ok(())
 }
 
 fn is_pdf_delim(byte: u8) -> bool {

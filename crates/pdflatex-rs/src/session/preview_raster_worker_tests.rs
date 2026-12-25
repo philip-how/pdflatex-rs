@@ -375,6 +375,7 @@ while True:
             continuity_generation: None,
             viewport_size_bp: Some([612, 792]),
             monochrome_only: true,
+            requires_tail_verification: false,
         };
         let res = hinted
             .rasterize_preview_compact(&mono_preview, req_2x2)
