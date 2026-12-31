@@ -3542,12 +3542,79 @@ fn run_fresh_to_target(
                     };
                 }
                 if status.pages < target_page.get() {
-                    retain_best_effort(&mut pool, session, &mut attempt);
+                    if attempt.can_seek_clean_main_boundary() {
+                        match attempt.try_continue_until_clean_main_or_page(target_page) {
+                            Ok(RunUntil::Paused(st2)) => {
+                                if st2.exit_failure {
+                                    let summary = summarize_tex_error(attempt.terminal_bytes());
+                                    let observed_inputs =
+                                        extract_observed_local_inputs(&attempt, &config.cwd);
+                                    attempt.discard();
+                                    return FreshRunOutcome::Error {
+                                        error: PreviewRunError::TexError(summary),
+                                        observed_inputs,
+                                    };
+                                }
+                                if st2.pages > target_page.get() {
+                                    let observed_inputs =
+                                        extract_observed_local_inputs(&attempt, &config.cwd);
+                                    attempt.discard();
+                                    return FreshRunOutcome::Error {
+                                        error: PreviewRunError::TargetPageOvershot {
+                                            requested_page: target_page.get(),
+                                            actual_pages: st2.pages,
+                                        },
+                                        observed_inputs,
+                                    };
+                                }
+                                if st2.pages < target_page.get() {
+                                    if attempt.is_paused_at_clean_main_boundary() {
+                                        retain_best_effort(&mut pool, session, &mut attempt);
+                                    }
+                                } else {
+                                    if attempt.paused_at
+                                        == Some(SnapshotBoundary::AfterShippedPages(target_page))
+                                        && attempt.is_paused_at_clean_main_boundary()
+                                    {
+                                        retain_best_effort(&mut pool, session, &mut attempt);
+                                    }
+                                    break;
+                                }
+                            }
+                            Ok(RunUntil::Finished(st2)) => {
+                                let tex_error = st2
+                                    .exit_failure
+                                    .then(|| summarize_tex_error(attempt.terminal_bytes()));
+                                let observed_inputs =
+                                    extract_observed_local_inputs(&attempt, &config.cwd);
+                                attempt.discard();
+                                return FreshRunOutcome::Error {
+                                    error: PreviewRunError::DocumentEndedBeforeTarget {
+                                        requested_page: target_page.get(),
+                                        actual_pages: st2.pages,
+                                        tex_error,
+                                    },
+                                    observed_inputs,
+                                };
+                            }
+                            Err(err) => {
+                                let observed_inputs =
+                                    extract_observed_local_inputs(&attempt, &config.cwd);
+                                attempt.discard();
+                                return FreshRunOutcome::Error {
+                                    error: PreviewRunError::Session(err.to_string()),
+                                    observed_inputs,
+                                };
+                            }
+                        }
+                    } else if attempt.is_paused_at_clean_main_boundary() {
+                        retain_best_effort(&mut pool, session, &mut attempt);
+                    }
                 } else {
                     // Reached exact target_page. Retain only if the pause
                     // boundary itself matches target_page (not an overshoot of
                     // an earlier checkpoint).
-                    if cp == target_page {
+                    if cp == target_page && attempt.is_paused_at_clean_main_boundary() {
                         retain_best_effort(&mut pool, session, &mut attempt);
                     }
                     break;

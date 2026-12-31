@@ -3058,7 +3058,7 @@ fn complete_watch_endpreamble_best_effort_staging_avoids_retry_and_no_unread_suf
         std::fs::create_dir_all(&out_dir).unwrap();
         std::fs::write(
             doc_dir.join("body.tex"),
-            "Body page one.\n\\clearpage\nBody page two.\n",
+            "Body page one.\n\\clearpage\nBody page two.\n\\clearpage\n",
         )
         .unwrap();
         let make_main = |tail: &str| {
@@ -3205,6 +3205,181 @@ fn complete_watch_endpreamble_best_effort_staging_avoids_retry_and_no_unread_suf
         assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), oracle.published["main.aux"]);
         let oracle_rgb = oracle_full_page_rgb(&oracle.pdf_bytes, 1, 120, &root.join("op-o1.pdf"));
         assert_png_matches_oracle(&out_png, &oracle_rgb, using_warm_worker, "onepage edit");
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn multifile_main_input_return_nested_edits_generation_invalidation_and_recovery() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("multifile-main-input-return");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    for page_only in [false, true] {
+        let tag = if page_only { "po" } else { "complete" };
+        let doc_dir = root.join(format!("doc_{tag}"));
+        let out_dir = root.join(format!("out_{tag}"));
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        // Nested inputs: main.tex -> outer.tex -> inner.tex.
+        // Page 1 ships inside inner.tex; page 2 ships inside outer.tex;
+        // page 3 ships at \end{document} after outer.tex returns to main.tex.
+        std::fs::write(
+            doc_dir.join("inner.tex"),
+            "Inner page one v0.\n\\clearpage\nInner page two lead.\n",
+        )
+        .unwrap();
+        std::fs::write(
+            doc_dir.join("outer.tex"),
+            "\\input{inner}\nOuter page two v0.\n\\clearpage\nOuter page three lead.\n",
+        )
+        .unwrap();
+        let make_main = |before: &str, after: &str| {
+            format!(
+                "\\documentclass{{article}}\n\\begin{{document}}\nLead line.\n\n{before}\n\\input{{outer}}\n{after}\n\\end{{document}}\n"
+            )
+        };
+        std::fs::write(doc_dir.join("main.tex"), make_main("Before v0.", "After v0.")).unwrap();
+
+        // Prime .aux so fresh watch captures EndPreamble + MainInputReturn(p2).
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 3, 120, worker_bin.as_deref());
+        let _ = prime.render_revision().expect("prime nested multifile");
+        drop(prime);
+
+        let out_png = out_dir.join("p3.png");
+        let mut raw_args = vec![
+            "--watch".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            "3".to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+        ];
+        if page_only {
+            raw_args.push("--page-only".to_string());
+        }
+        if let Some(worker) = worker_bin.as_deref() {
+            raw_args.push("--worker".to_string());
+            raw_args.push(worker.display().to_string());
+        }
+        raw_args.push("main.tex".to_string());
+        let opts = match parse_preview_args(&raw_args).expect("parse nested opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve nested cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("nested runner");
+
+        // 0. Fresh run captures [EndPreamble, MainInputReturn(p2)] (never mid-inner/outer).
+        let r0 = runner.render_revision().expect("fresh nested");
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        assert_eq!(runner.pool_len(), 2, "{tag}: expected [EndPreamble, p2 MainInputReturn]");
+        let pdf_after_fresh = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        let aux_after_fresh = std::fs::read(doc_dir.join("main.aux")).unwrap();
+
+        // 1. Main-source suffix edit AFTER \input{outer} -> resumes at MainInputReturn (p2)!
+        std::fs::write(doc_dir.join("main.tex"), make_main("Before v0.", "After v1.")).unwrap();
+        let r1 = runner.render_revision().expect("after-input suffix edit");
+        assert_eq!(r1.checkpoint_pages, Some(2), "{tag}: must resume at p2 MainInputReturn");
+        assert_eq!(
+            r1.mode,
+            if page_only { PreviewMode::PageOnly } else { PreviewMode::Fast }
+        );
+        let o1 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o1"));
+        let o1_rgb = oracle_full_page_rgb(&o1.pdf_bytes, 3, 120, &root.join(format!("{tag}-o1.pdf")));
+        assert_png_matches_oracle(&out_png, &o1_rgb, using_warm_worker, &format!("{tag} after-input"));
+        if page_only {
+            assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_after_fresh);
+            assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), aux_after_fresh);
+        } else {
+            assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), o1.published["main.aux"]);
+        }
+
+        // 2. Main-source edit BEFORE \input{outer} (in body) -> falls back to EndPreamble.
+        //    In complete mode, promotes [EndPreamble, p2(MainInputReturn)] to gen=1!
+        std::fs::write(doc_dir.join("main.tex"), make_main("Before v1.", "After v1.")).unwrap();
+        let r2 = runner.render_revision().expect("before-input body edit");
+        assert_eq!(r2.checkpoint_pages, Some(0), "{tag}: edit before \\input must use EndPreamble");
+        if !page_only {
+            assert_eq!(r2.mode, PreviewMode::FastRefresh);
+            assert_eq!(r2.pool_generation, Some(1));
+            assert_eq!(runner.pool_generation(), Some(1));
+        } else {
+            assert_eq!(r2.mode, PreviewMode::PageOnly);
+            assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_after_fresh);
+        }
+        let o2 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o2"));
+        let o2_rgb = oracle_full_page_rgb(&o2.pdf_bytes, 3, 120, &root.join(format!("{tag}-o2.pdf")));
+        assert_png_matches_oracle(&out_png, &o2_rgb, using_warm_worker, &format!("{tag} before-input"));
+
+        // 3. Follow-up edit AFTER \input{outer} -> in complete mode hits gen=1 p2 MainInputReturn!
+        std::fs::write(doc_dir.join("main.tex"), make_main("Before v1.", "After v2.")).unwrap();
+        let r3 = runner.render_revision().expect("after-input gen1 edit");
+        if !page_only {
+            assert_eq!(r3.mode, PreviewMode::Fast);
+            assert_eq!(r3.checkpoint_pages, Some(2));
+            assert_eq!(r3.pool_generation, Some(1));
+        } else {
+            // page-only did not promote gen=1, so Before v1 still requires EndPreamble.
+            assert_eq!(r3.checkpoint_pages, Some(0));
+            assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_after_fresh);
+        }
+
+        // 4. Nested child input edit (inner.tex) -> MUST NOT reuse MainInputReturn; must rebuild!
+        std::fs::write(
+            doc_dir.join("inner.tex"),
+            "Inner page one v1.\n\\clearpage\nInner page two lead.\n",
+        )
+        .unwrap();
+        let r4 = runner.render_revision().expect("nested inner.tex edit");
+        assert_eq!(r4.mode, PreviewMode::Rebuild, "{tag}: inner.tex edit must rebuild");
+        assert_eq!(r4.rebuild_reason, Some("dependency-changed"));
+        assert_eq!(runner.pool_len(), 2, "{tag}: rebuilt pool retains [EndPreamble, p2]");
+
+        // 5. Outer child input edit (outer.tex) -> MUST rebuild and reflect new text on page 3!
+        std::fs::write(
+            doc_dir.join("outer.tex"),
+            "\\input{inner}\nOuter page two v1.\n\\clearpage\nOuter page three UPDATED.\n",
+        )
+        .unwrap();
+        let r5 = runner.render_revision().expect("outer.tex edit");
+        assert_eq!(r5.mode, PreviewMode::Rebuild, "{tag}: outer.tex edit must rebuild");
+        assert_eq!(r5.rebuild_reason, Some("dependency-changed"));
+        let o5 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o5"));
+        let o5_rgb = oracle_full_page_rgb(&o5.pdf_bytes, 3, 120, &root.join(format!("{tag}-o5.pdf")));
+        assert_png_matches_oracle(&out_png, &o5_rgb, using_warm_worker, &format!("{tag} outer edit"));
+
+        // 6. TeX error & recovery on MainInputReturn path -> prior PNG preserved, recovery hits p2!
+        let png_before_err = std::fs::read(&out_png).unwrap();
+        let pdf_before_err = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        std::fs::write(
+            doc_dir.join("main.tex"),
+            make_main("Before v1.", "Broken \\undefinednestedcmd"),
+        )
+        .unwrap();
+        match runner.render_revision() {
+            Err(PreviewRunError::TexError(_)) => {}
+            other => panic!("{tag}: expected TexError, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(&out_png).unwrap(), png_before_err);
+        assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_before_err);
+
+        std::fs::write(doc_dir.join("main.tex"), make_main("Before v1.", "Recovered v3.")).unwrap();
+        let r6 = runner.render_revision().expect("recovery after error");
+        assert_eq!(r6.checkpoint_pages, Some(2), "{tag}: recovery must resume at p2 MainInputReturn");
+        let o6 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o6"));
+        let o6_rgb = oracle_full_page_rgb(&o6.pdf_bytes, 3, 120, &root.join(format!("{tag}-o6.pdf")));
+        assert_png_matches_oracle(&out_png, &o6_rgb, using_warm_worker, &format!("{tag} recovery"));
     }
 
     let _ = std::fs::remove_dir_all(&root);

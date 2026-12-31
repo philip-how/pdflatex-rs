@@ -1706,32 +1706,100 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                         });
                     }
                     if status.pages == pre_target.get() {
-                        let cap_res = stage_guard
-                            .as_mut()
-                            .map(|guard| guard.pool_mut().capture_staged(&mut owner));
-                        match cap_res {
-                            Some(Ok(())) => {
-                                pre_captured_pages.push(status.pages);
-                            }
-                            Some(Err(
-                                StageError::Capacity
-                                | StageError::Duplicate
-                                | StageError::Snapshot(_),
-                            )) => {
-                                // Best-effort pre-target capture: when TeX pauses inside an
-                                // `\input` file or without an unread suffix, keep the live
-                                // paused `owner` and continue directly to `target_page`
-                                // instead of discarding pages 1..pre_target and restarting
-                                // from EndPreamble.
-                            }
-                            Some(Err(_)) => {
-                                if let Some(guard) = stage_guard.take() {
-                                    let _ = guard.cancel();
+                        if owner.can_seek_clean_main_boundary() {
+                            match owner.try_continue_until_clean_main_or_page(target_page) {
+                                Ok(RunUntil::Paused(st2)) => {
+                                    if st2.exit_failure {
+                                        if let Some(guard) = stage_guard.take() {
+                                            let _ = guard.cancel();
+                                        }
+                                        let terminal_bytes =
+                                            owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                                        let observed_inputs =
+                                            super::cli_preview::extract_observed_local_inputs(
+                                                &owner,
+                                                &session.env().cwd,
+                                            );
+                                        owner.discard();
+                                        return Err(CachedRetainedPreviewError::TexError {
+                                            status: st2,
+                                            terminal_bytes,
+                                            observed_inputs,
+                                        });
+                                    }
+                                    if st2.pages > target_page.get() {
+                                        if let Some(guard) = stage_guard.take() {
+                                            let _ = guard.cancel();
+                                        }
+                                        owner.discard();
+                                        return Err(CachedRetainedPreviewError::Retained(
+                                            RetainedPreviewError::TargetPageOvershot {
+                                                requested_page: target_page.get(),
+                                                actual_pages: st2.pages,
+                                            },
+                                        ));
+                                    }
                                 }
-                                preamble_captured = false;
-                                pre_captured_pages.clear();
+                                Ok(RunUntil::Finished(st2)) => {
+                                    if let Some(guard) = stage_guard.take() {
+                                        let _ = guard.cancel();
+                                    }
+                                    let terminal_bytes =
+                                        owner.terminal_bytes().map(|bytes| bytes.to_vec());
+                                    let observed_inputs =
+                                        super::cli_preview::extract_observed_local_inputs(
+                                            &owner,
+                                            &session.env().cwd,
+                                        );
+                                    owner.discard();
+                                    return Err(
+                                        CachedRetainedPreviewError::DocumentEndedBeforeTarget {
+                                            requested_page: target_page.get(),
+                                            actual_pages: st2.pages,
+                                            exit_failure: st2.exit_failure,
+                                            terminal_bytes,
+                                            observed_inputs,
+                                        },
+                                    );
+                                }
+                                Err(error) => {
+                                    if let Some(guard) = stage_guard.take() {
+                                        let _ = guard.cancel();
+                                    }
+                                    owner.discard();
+                                    return Err(CachedRetainedPreviewError::Retained(
+                                        RetainedPreviewError::Continue(error),
+                                    ));
+                                }
                             }
-                            None => {}
+                        }
+                        if owner.status().pages < target_page.get()
+                            && owner.is_paused_at_clean_main_boundary()
+                        {
+                            let cap_res = stage_guard
+                                .as_mut()
+                                .map(|guard| guard.pool_mut().capture_staged(&mut owner));
+                            match cap_res {
+                                Some(Ok(())) => {
+                                    pre_captured_pages.push(owner.status().pages);
+                                }
+                                Some(Err(
+                                    StageError::Capacity
+                                    | StageError::Duplicate
+                                    | StageError::Snapshot(_),
+                                )) => {
+                                    // Best-effort pre-target capture: keep the live paused
+                                    // `owner` and continue directly to `target_page`.
+                                }
+                                Some(Err(_)) => {
+                                    if let Some(guard) = stage_guard.take() {
+                                        let _ = guard.cancel();
+                                    }
+                                    preamble_captured = false;
+                                    pre_captured_pages.clear();
+                                }
+                                None => {}
+                            }
                         }
                     } else if status.pages > target_page.get() {
                         if let Some(guard) = stage_guard.take() {

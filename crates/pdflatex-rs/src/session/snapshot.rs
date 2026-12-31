@@ -135,6 +135,11 @@ pub(crate) enum SnapshotBoundary {
     /// than one page before this boundary, so [`AttemptStatus::pages`] may
     /// exceed the request; this is not an exact-page or inside-shipout pause.
     AfterShippedPages(ShippedPageTarget),
+    /// A clean top-of-`main_control` boundary reached after returning from a
+    /// child `\input` (or similar non-main input) back to `File(0)` with an
+    /// unread main-source suffix strictly before `target_page`.  Never treated
+    /// as an exact-target page boundary.
+    MainInputReturn,
 }
 
 impl SnapshotBoundary {
@@ -161,7 +166,7 @@ impl SnapshotBoundary {
             return false;
         }
         match self {
-            SnapshotBoundary::EndPreamble => false,
+            SnapshotBoundary::EndPreamble | SnapshotBoundary::MainInputReturn => false,
             SnapshotBoundary::AfterFirstShipout => target_page.get() == 1,
             SnapshotBoundary::AfterShippedPages(bound) => bound == target_page,
         }
@@ -427,6 +432,78 @@ impl CompileAttempt {
             };
             self.phase = AttemptPhase::Paused;
             self.paused_at = Some(SnapshotBoundary::AfterShippedPages(target));
+            return Ok(RunUntil::Paused(self.status));
+        }
+        self.vm.finish_after_control();
+        self.paused_at = None;
+        self.finish_phase();
+        Ok(RunUntil::Finished(self.status))
+    }
+
+    /// True when this paused attempt is at a clean `File(0)` main-source
+    /// boundary with no open child input files and a non-empty unread main
+    /// suffix, matching `edit::capture_prefix`'s preconditions.
+    pub(crate) fn is_paused_at_clean_main_boundary(&self) -> bool {
+        self.phase == AttemptPhase::Paused
+            && !self.vm.done
+            && !self.vm.fatal
+            && !self.vm.pdf_aborted
+            && is_clean_main_file_boundary(&self.vm)
+    }
+
+    /// True when this paused attempt is NOT currently at a clean `File(0)`
+    /// boundary (for example, paused inside a child `\input` or `.bbl`), yet
+    /// `File(0)` still has unread lines remaining so continuing may reach a
+    /// clean `MainInputReturn` before `target_page`.
+    pub(crate) fn can_seek_clean_main_boundary(&self) -> bool {
+        if self.phase != AttemptPhase::Paused
+            || self.vm.done
+            || self.vm.fatal
+            || self.vm.pdf_aborted
+            || is_clean_main_file_boundary(&self.vm)
+        {
+            return false;
+        }
+        self.vm
+            .files
+            .first()
+            .is_some_and(|file| file.next > 0 && file.next < self.vm.state.file_lines(0).len())
+    }
+
+    /// Continue a paused attempt until either a clean `File(0)` boundary with
+    /// unread main suffix is reached strictly before `stop_page`, or at least
+    /// `stop_page` pages have shipped (whichever occurs first).
+    pub(crate) fn try_continue_until_clean_main_or_page(
+        &mut self,
+        stop_page: ShippedPageTarget,
+    ) -> Result<RunUntil, SnapshotContinueError> {
+        if self.phase != AttemptPhase::Paused {
+            return Err(SnapshotContinueError::NotPaused);
+        }
+        let actual = self.vm.total_pages;
+        if stop_page.get() <= actual {
+            return Err(SnapshotContinueError::NotLater {
+                requested: stop_page.get(),
+                actual,
+            });
+        }
+        self.phase = AttemptPhase::Running;
+        let start = std::time::Instant::now();
+        let paused = self.vm.main_control_continue_until(|vm| {
+            vm.total_pages >= stop_page.get() || is_clean_main_file_boundary(vm)
+        });
+        self.run_time = Some(start.elapsed());
+        if paused {
+            self.status = AttemptStatus {
+                exit_failure: self.vm.exit_failure(),
+                pages: self.vm.total_pages,
+            };
+            self.phase = AttemptPhase::Paused;
+            self.paused_at = if self.vm.total_pages >= stop_page.get() {
+                Some(SnapshotBoundary::AfterShippedPages(stop_page))
+            } else {
+                Some(SnapshotBoundary::MainInputReturn)
+            };
             return Ok(RunUntil::Paused(self.status));
         }
         self.vm.finish_after_control();
@@ -981,10 +1058,55 @@ pub(super) fn matches_aux_display(display: &str, job_name: &str) -> bool {
     prefix.is_empty() || prefix.ends_with('/')
 }
 
+fn is_clean_main_file_boundary(vm: &Vm) -> bool {
+    let elc = vm.eqtb.int_par(crate::eqtb::END_LINE_CHAR_CODE);
+    if !(0..=255).contains(&elc) {
+        return false;
+    }
+    let Some(file) = vm.files.first() else {
+        return false;
+    };
+    let main_lines = vm.state.file_lines(0);
+    let next_line = file.next;
+    if next_line == 0 || next_line >= main_lines.len() {
+        return false;
+    }
+    if vm
+        .input_stack
+        .iter()
+        .any(|level| matches!(level.name, InputName::File(fid) if fid != 0))
+    {
+        return false;
+    }
+    let line_len = main_lines[next_line - 1].len();
+    let mut found: Option<&crate::InputState> = None;
+    for level in vm.input_stack.iter().rev() {
+        if matches!(level.name, InputName::File(0))
+            && level.state != crate::LexState::TokenList
+            && level.line as usize == next_line
+            && level.start + line_len == level.limit
+        {
+            if found.is_some() {
+                return false;
+            }
+            found = Some(level);
+        }
+    }
+    let Some(level) = found else {
+        return false;
+    };
+    vm.first == level.limit + 1
+        && level.loc >= level.start
+        && level.loc <= level.limit + 1
+        && level.limit < vm.buffer.len()
+        && vm.buffer[level.limit] == elc as u8
+}
+
 fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
     match boundary {
         SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
         SnapshotBoundary::AfterShippedPages(target) => vm.total_pages >= target.get(),
+        SnapshotBoundary::MainInputReturn => is_clean_main_file_boundary(vm),
         SnapshotBoundary::EndPreamble => {
             if vm.total_pages != 0
                 || vm.job_name.is_empty()

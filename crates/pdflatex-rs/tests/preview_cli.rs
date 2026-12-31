@@ -1939,6 +1939,8 @@ fn preview_cli_watch_microtype_cfg_warm_reuse_shadow_override_and_unreceipted_re
 \\usepackage{microtype}
 \\begin{document}
 Intro line.
+
+Lead marker V0.
 \\input{body}
 Tail marker V0.
 \\end{document}
@@ -2009,9 +2011,11 @@ Tail marker V0.
         assert!(l1.starts_with("ok rev=1 mode=fresh page=2 "), "{tag}: {l1}");
         let pdf_v0 = std::fs::read(dir.join("main.pdf")).unwrap();
 
-        // Rev 2: warm edit on main.tex -> resumes from EndPreamble and loads mt-cmr.cfg
-        // via bounded late receipt without UnreceiptedExternalLookup failure!
-        let main_v1 = main_v0.replace("Tail marker V0.", "Tail marker V1.");
+        // Rev 2: warm edit on main.tex before `\input{body}` -> resumes from EndPreamble
+        // and loads mt-cmr.cfg via bounded late receipt without UnreceiptedExternalLookup failure!
+        let main_v1 = main_v0
+            .replace("Lead marker V0.", "Lead marker V1.")
+            .replace("Tail marker V0.", "Tail marker V1.");
         std::fs::write(dir.join("main.tex"), &main_v1).unwrap();
         let l2 = recv(&rx, &format!("{tag} rev2 warm edit"));
         if page_only {
