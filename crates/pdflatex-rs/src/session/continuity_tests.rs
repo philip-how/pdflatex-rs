@@ -4209,3 +4209,148 @@ PAGE-2 text.\n\\newpage\nPAGE-3 text.\n\\end{document}\n";
     save_pass_evidence("retention-oracle-resource-fallback", &oracle, &prepass);
     cleanup(&root);
 }
+
+#[test]
+fn streaming_known_file_state_matches_exact_bytes_and_rejects_corruption() {
+    use std::os::unix::fs::symlink;
+
+    let dir = scratch("streaming-known-file-state");
+    let path = dir.join("payload.pdf");
+
+    // Test empty, small, exact-buffer-boundary (32 KiB), and multi-chunk (> 96 KiB) files.
+    for len in [0usize, 17, 32 * 1024, 32 * 1024 + 1, 97 * 1024 + 13] {
+        let expected: Vec<u8> = (0..len)
+            .map(|i| ((i.wrapping_mul(31)).wrapping_add(7) & 0xff) as u8)
+            .collect();
+        std::fs::write(&path, &expected).expect("write payload");
+        let digest = crate::checkpoint::sha256(&expected);
+
+        let before = KnownFileState::capture_before(&path).expect("capture_before");
+        let after_hashed =
+            KnownFileState::capture_verified_after(&path, &expected).expect("after hashed");
+        let after_reused = KnownFileState::capture_verified_after_with_sha256(
+            &path,
+            &expected,
+            Some(digest),
+        )
+        .expect("after reused");
+
+        assert_eq!(before, after_hashed);
+        assert_eq!(after_hashed, after_reused);
+        assert_eq!(after_reused.regular().expect("regular").5, digest);
+    }
+
+    // Multi-chunk corruption detection must still reject every mismatch even
+    // when a cached expected_sha256 is passed.
+    let expected: Vec<u8> = (0..(96 * 1024 + 19))
+        .map(|i| ((i * 13 + 5) & 0xff) as u8)
+        .collect();
+    let digest = crate::checkpoint::sha256(&expected);
+
+    // 1) Single-byte flip past the 32 KiB chunk boundary.
+    let mut flipped = expected.clone();
+    flipped[65 * 1024 + 3] ^= 0x01;
+    std::fs::write(&path, &flipped).expect("write flipped");
+    let err = KnownFileState::capture_verified_after_with_sha256(&path, &expected, Some(digest))
+        .expect_err("byte flip past 32 KiB must fail");
+    assert!(err.contains("differ from the write"), "{err}");
+
+    // 2) Truncated file.
+    std::fs::write(&path, &expected[..expected.len() - 1]).expect("write truncated");
+    let err = KnownFileState::capture_verified_after_with_sha256(&path, &expected, Some(digest))
+        .expect_err("truncated file must fail");
+    assert!(err.contains("differ from the write"), "{err}");
+
+    // 3) Extra trailing byte.
+    let mut extended = expected.clone();
+    extended.push(0x42);
+    std::fs::write(&path, &extended).expect("write extended");
+    let err = KnownFileState::capture_verified_after_with_sha256(&path, &expected, Some(digest))
+        .expect_err("extended file must fail");
+    assert!(err.contains("differ from the write"), "{err}");
+
+    // 4) Hardlinked file (nlink == 2) must be rejected by both capture_before and after.
+    std::fs::write(&path, &expected).expect("restore payload");
+    let link = dir.join("hardlink.pdf");
+    std::fs::hard_link(&path, &link).expect("hard link");
+    let err = KnownFileState::capture_before(&path).expect_err("hardlink before must fail");
+    assert!(err.contains("links"), "{err}");
+    let err = KnownFileState::capture_verified_after_with_sha256(&path, &expected, Some(digest))
+        .expect_err("hardlink after must fail");
+    assert!(err.contains("links"), "{err}");
+    std::fs::remove_file(&link).expect("unlink hardlink");
+
+    // 5) Symlink replacement must be rejected.
+    let target = dir.join("real.pdf");
+    std::fs::rename(&path, &target).expect("rename target");
+    symlink(&target, &path).expect("symlink");
+    let err = KnownFileState::capture_before(&path).expect_err("symlink before must fail");
+    assert!(err.contains("symlink"), "{err}");
+    let err = KnownFileState::capture_verified_after_with_sha256(&path, &expected, Some(digest))
+        .expect_err("symlink after must fail");
+    assert!(err.contains("symlink"), "{err}");
+
+    cleanup(&dir);
+}
+
+#[test]
+fn file_layer_cached_sha256_tracks_publish_close_and_invalidation() {
+    use super::io::FileLayer;
+    use super::observation::ObservationPolicy;
+
+    let dir = scratch("file-layer-cached-sha256");
+    write_main(&dir);
+    let session = open_continuity(&dir);
+    let mut layer = FileLayer::with_policy(
+        dir.clone(),
+        dir.clone(),
+        session.resolver().clone(),
+        0,
+        ObservationPolicy::FieldSensitive,
+    );
+
+    // Owned PDF publication populates cached_sha256 without duplicating bytes.
+    let pdf_bytes = vec![b'%'; 48 * 1024];
+    let pdf_sha = crate::checkpoint::sha256(&pdf_bytes);
+    layer
+        .publish_pdf_owned("out.pdf", pdf_bytes.clone())
+        .expect("publish owned pdf");
+    assert_eq!(layer.overlay_cached_sha256("out.pdf"), Some(pdf_sha));
+
+    // Output write -> close populates cached_sha256; reopening/writing invalidates it.
+    layer.open_output(1, "out.aux").expect("open aux");
+    layer.write_output(1, b"\\relax\n");
+    layer.close_output(1);
+    let aux_sha = crate::checkpoint::sha256(b"\\relax\n");
+    assert_eq!(layer.overlay_cached_sha256("out.aux"), Some(aux_sha));
+
+    layer.open_output(1, "out.aux").expect("reopen aux");
+    layer.write_output(1, b"\\changed\n");
+    layer.flush_outputs();
+    assert_eq!(
+        layer.overlay_cached_sha256("out.aux"),
+        None,
+        "mutating output bytes must invalidate cached_sha256"
+    );
+
+    // Log buffer flush invalidates cached_sha256 if any was set.
+    layer.open_log("out.log").expect("open log");
+    layer.write_log(b"line 1\n");
+    layer.flush_log_buffer();
+    assert_eq!(layer.overlay_cached_sha256("out.log"), None);
+
+    // Source overlay replacement invalidates cached_sha256.
+    layer.install_source(std::path::Path::new("main.tex"), b"v1".to_vec());
+    layer.set_overlay_cached_sha256_for_test("main.tex", crate::checkpoint::sha256(b"v1"));
+    assert_eq!(
+        layer.overlay_cached_sha256("main.tex"),
+        Some(crate::checkpoint::sha256(b"v1"))
+    );
+    let main_id = std::fs::canonicalize(dir.join("main.tex")).expect("canonical main.tex");
+    layer
+        .replace_source_overlay_bytes(&main_id, b"v2".to_vec())
+        .expect("replace source overlay");
+    assert_eq!(layer.overlay_cached_sha256("main.tex"), None);
+
+    cleanup(&dir);
+}

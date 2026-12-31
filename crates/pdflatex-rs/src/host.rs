@@ -839,6 +839,13 @@ impl Host {
         std::fs::write(name, bytes)
     }
 
+    pub(crate) fn publish_pdf_owned(&mut self, name: &str, bytes: Vec<u8>) -> std::io::Result<()> {
+        if let Some(attempt) = self.attempt.as_mut() {
+            return attempt.layer.publish_pdf_owned(name, bytes);
+        }
+        std::fs::write(name, &bytes)
+    }
+
     /// PDF-import source stat through the attempt view.  The source compares
     /// device/inode/mtime/size to decide whether a released document may be
     /// reused; an overlay file gets a stable synthetic inode plus its current

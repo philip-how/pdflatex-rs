@@ -2341,14 +2341,15 @@ impl Vm {
                         }
                     }
                 }
+                let pdf_len = finished.bytes.len();
                 if let Err(error) = self
                     .host
-                    .publish_pdf(&finished.output_name, &finished.bytes)
+                    .publish_pdf_owned(&finished.output_name, finished.bytes)
                 {
                     self.report_pdf_publish_error(&finished.output_name, &error);
                     None
                 } else {
-                    Some((finished.output_name, finished.pages, finished.bytes.len()))
+                    Some((finished.output_name, finished.pages, pdf_len))
                 }
             }
             Err(e) => {

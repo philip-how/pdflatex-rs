@@ -255,9 +255,22 @@ pub(crate) struct FileEntry {
     pub(crate) mtime: i64,
     /// Content revision for released-PDF identity.
     pub(crate) generation: u64,
+    /// Optional SHA-256 digest of `bytes`, valid only when its generation
+    /// matches `self.generation`.  Populated only when another exact path
+    /// (such as `ObservationLedger`) has already hashed `bytes`, and cleared
+    /// on every mutation of `bytes`.
+    pub(crate) bytes_sha256: Option<(u64, [u8; 32])>,
     /// Bound once for outputs, not on every read/lookup. An absent final
     /// target still needs an unchanged parent directory at publication.
     publication_parent: Option<(u64, u64)>,
+}
+
+impl FileEntry {
+    pub(crate) fn cached_sha256(&self) -> Option<[u8; 32]> {
+        self.bytes_sha256
+            .filter(|(generation, _)| *generation == self.generation)
+            .map(|(_, digest)| digest)
+    }
 }
 
 /// Native `Host::open_out` uses a `BufWriter` with an 8 KiB buffer.  Reads
@@ -637,6 +650,7 @@ impl FileLayer {
             return Err(format!("target {} is not a source overlay", id.display()));
         }
         entry.bytes = bytes;
+        entry.bytes_sha256 = None;
         entry.dirty = false;
         Ok(())
     }
@@ -840,6 +854,7 @@ impl FileLayer {
                 dirty: false,
                 mtime,
                 generation: 0,
+                bytes_sha256: None,
                 publication_parent: None,
             },
         );
@@ -1384,7 +1399,9 @@ impl FileLayer {
                 entry.bytes.len() as u64,
                 entry.mtime,
                 entry.generation,
-                crate::checkpoint::sha256(&entry.bytes),
+                entry
+                    .cached_sha256()
+                    .unwrap_or_else(|| crate::checkpoint::sha256(&entry.bytes)),
             ),
             None => {
                 let (len, modified) = crate::host::Host::file_metadata(&target.path)?;
@@ -1740,6 +1757,7 @@ impl FileLayer {
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                bytes_sha256: None,
                 publication_parent: directory_identity(parent_of(&id)),
             },
         );
@@ -1800,6 +1818,7 @@ impl FileLayer {
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                bytes_sha256: None,
                 publication_parent: directory_identity(parent_of(&id)),
             },
         );
@@ -1837,6 +1856,7 @@ impl FileLayer {
             entry.bytes.extend_from_slice(&buffered);
             entry.dirty = true;
             entry.generation = entry.generation.wrapping_add(1);
+            entry.bytes_sha256 = None;
         }
     }
 
@@ -1944,15 +1964,18 @@ impl FileLayer {
         if !self.ledger.enabled() {
             return;
         }
-        let Some(entry) = self.overlay.get(&id) else {
+        let Some(entry) = self.overlay.get_mut(&id) else {
             return;
         };
         if !self.ledger.reserve_hash(entry.bytes.len()) {
             return;
         }
         let identity = TargetIdentity::overlay(&entry.target);
-        let bytes_sha256 = crate::checkpoint::sha256(&entry.bytes);
+        let bytes_sha256 = entry
+            .cached_sha256()
+            .unwrap_or_else(|| crate::checkpoint::sha256(&entry.bytes));
         let generation = entry.generation;
+        entry.bytes_sha256 = Some((generation, bytes_sha256));
         let len = entry.bytes.len();
         self.ledger.record(|seq| Observation::OutputVersion {
             seq,
@@ -1976,6 +1999,10 @@ impl FileLayer {
     }
 
     pub(crate) fn publish_pdf(&mut self, name: &str, bytes: &[u8]) -> std::io::Result<()> {
+        self.publish_pdf_owned(name, bytes.to_vec())
+    }
+
+    pub(crate) fn publish_pdf_owned(&mut self, name: &str, bytes: Vec<u8>) -> std::io::Result<()> {
         let target = self.resolve(Path::new(name));
         self.preflight_output(&target, u16::MAX as u8)?;
         let id = target.id.clone();
@@ -2005,9 +2032,9 @@ impl FileLayer {
             target: id.clone(),
             len: bytes.len(),
         });
-        if self.ledger.enabled() && self.ledger.reserve_hash(bytes.len()) {
+        let cached_sha256 = if self.ledger.enabled() && self.ledger.reserve_hash(bytes.len()) {
             let identity = TargetIdentity::capture(&target);
-            let bytes_sha256 = crate::checkpoint::sha256(bytes);
+            let bytes_sha256 = crate::checkpoint::sha256(&bytes);
             let created = base.kind == TargetKind::Absent;
             let preexisting_symlink = target.symlink.is_some();
             self.ledger.record(|seq| Observation::OutputVersion {
@@ -2022,17 +2049,21 @@ impl FileLayer {
                 created,
                 preexisting_symlink,
             });
-        }
+            Some((1, bytes_sha256))
+        } else {
+            None
+        };
         self.overlay.insert(
             id.clone(),
             FileEntry {
                 target,
                 base,
                 origin: EntryOrigin::Output,
-                bytes: bytes.to_vec(),
+                bytes,
                 dirty: true,
                 mtime: self.attempt_secs,
                 generation: 1,
+                bytes_sha256: cached_sha256,
                 publication_parent: directory_identity(parent_of(&id)),
             },
         );
@@ -2593,14 +2624,17 @@ impl FileLayer {
                                 reason: "injected post-write receipt verification failure".into(),
                             });
                         }
-                        let after =
-                            KnownFileState::capture_verified_after(&planned.entry_path, bytes)
-                                .map_err(|reason| CommitError::ContinuityUnknown {
-                                    published: published.clone(),
-                                    role: *role,
-                                    path: planned.entry_path.clone(),
-                                    reason,
-                                })?;
+                        let after = KnownFileState::capture_verified_after_with_sha256(
+                            &planned.entry_path,
+                            bytes,
+                            entry.cached_sha256(),
+                        )
+                        .map_err(|reason| CommitError::ContinuityUnknown {
+                            published: published.clone(),
+                            role: *role,
+                            path: planned.entry_path.clone(),
+                            reason,
+                        })?;
                         if planned.strategy == WriteStrategy::WriteThrough {
                             let before = planned
                                 .before
@@ -2869,6 +2903,7 @@ fn write_at(entry: &mut FileEntry, position: usize, bytes: &[u8]) {
     entry.bytes[position..end].copy_from_slice(bytes);
     entry.dirty = true;
     entry.generation = entry.generation.wrapping_add(1);
+    entry.bytes_sha256 = None;
 }
 
 #[cfg(test)]
@@ -2883,5 +2918,19 @@ impl FileLayer {
 
     pub(crate) fn inject_directory_entry_after_publish(&mut self, path: PathBuf) {
         self.inject_directory_entry_after_publish = Some(path);
+    }
+
+    pub(crate) fn overlay_cached_sha256(&self, name: &str) -> Option<[u8; 32]> {
+        let target = self.resolve(Path::new(name));
+        self.overlay.get(&target.id).and_then(FileEntry::cached_sha256)
+    }
+
+    pub(crate) fn set_overlay_cached_sha256_for_test(&mut self, name: &str, digest: [u8; 32]) {
+        let target = self.resolve(Path::new(name));
+        let entry = self
+            .overlay
+            .get_mut(&target.id)
+            .expect("overlay entry must exist");
+        entry.bytes_sha256 = Some((entry.generation, digest));
     }
 }

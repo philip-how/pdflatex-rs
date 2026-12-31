@@ -766,7 +766,10 @@ impl KnownFileState {
     /// Capture a pre-write state without adopting anything.  Symlinks,
     /// multi-link files and non-regular objects are outside the P0 profile.
     pub(crate) fn capture_before(path: &Path) -> Result<KnownFileState, String> {
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
         use std::os::unix::fs::MetadataExt;
+
         let meta = match std::fs::symlink_metadata(path) {
             Ok(meta) => meta,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -787,13 +790,36 @@ impl KnownFileState {
                 meta.nlink()
             ));
         }
-        let bytes = std::fs::read(path)
+        let mut file = std::fs::File::open(path)
             .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
-        if bytes.len() as u64 != meta.len() {
+        let opened_meta = file
+            .metadata()
+            .map_err(|error| format!("cannot stat {}: {error}", path.display()))?;
+        if opened_meta.dev() != meta.dev() || opened_meta.ino() != meta.ino() {
+            return Err(format!(
+                "{} changed identity while being receipted",
+                path.display()
+            ));
+        }
+        let mut hasher = Sha256::new();
+        let mut buf = [0u8; 32 * 1024];
+        let mut total = 0u64;
+        loop {
+            match file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    total = total.saturating_add(n as u64);
+                    hasher.update(&buf[..n]);
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => return Err(format!("cannot read {}: {error}", path.display())),
+            }
+        }
+        if total != meta.len() {
             return Err(format!(
                 "{} changed while being receipted ({} vs {} bytes)",
                 path.display(),
-                bytes.len(),
+                total,
                 meta.len()
             ));
         }
@@ -803,7 +829,7 @@ impl KnownFileState {
             nlink: meta.nlink(),
             len: meta.len(),
             mtime: seconds(&meta),
-            sha256: crate::checkpoint::sha256(&bytes),
+            sha256: hasher.finalize().into(),
         })
     }
 
@@ -814,7 +840,23 @@ impl KnownFileState {
         path: &Path,
         expected: &[u8],
     ) -> Result<KnownFileState, String> {
+        Self::capture_verified_after_with_sha256(path, expected, None)
+    }
+
+    /// Verify the post-write bytes and metadata by freshly reading every byte
+    /// from disk and comparing byte-for-byte against `expected`.  When the
+    /// caller already computed `sha256(expected)` for the exact immutable
+    /// written buffer, that digest is reused only after the fresh read proves
+    /// every byte on disk equals `expected` identically.
+    pub(crate) fn capture_verified_after_with_sha256(
+        path: &Path,
+        expected: &[u8],
+        expected_sha256: Option<[u8; 32]>,
+    ) -> Result<KnownFileState, String> {
+        use sha2::{Digest, Sha256};
+        use std::io::Read;
         use std::os::unix::fs::MetadataExt;
+
         let meta = std::fs::symlink_metadata(path)
             .map_err(|error| format!("cannot stat {} after write: {error}", path.display()))?;
         if meta.file_type().is_symlink() {
@@ -833,21 +875,71 @@ impl KnownFileState {
                 meta.nlink()
             ));
         }
-        let bytes = std::fs::read(path)
+        let mut file = std::fs::File::open(path)
             .map_err(|error| format!("cannot read {} after write: {error}", path.display()))?;
-        if bytes != expected || meta.len() != expected.len() as u64 {
+        let opened_meta = file
+            .metadata()
+            .map_err(|error| format!("cannot stat {} after write: {error}", path.display()))?;
+        if opened_meta.dev() != meta.dev() || opened_meta.ino() != meta.ino() {
             return Err(format!(
                 "{} post-write bytes/metadata differ from the write",
                 path.display()
             ));
         }
+        let mut hasher = expected_sha256.is_none().then(Sha256::new);
+        let mut buf = [0u8; 32 * 1024];
+        let mut offset = 0usize;
+        loop {
+            match file.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    let Some(end) = offset.checked_add(n) else {
+                        return Err(format!(
+                            "{} post-write bytes/metadata differ from the write",
+                            path.display()
+                        ));
+                    };
+                    if end > expected.len() || buf[..n] != expected[offset..end] {
+                        return Err(format!(
+                            "{} post-write bytes/metadata differ from the write",
+                            path.display()
+                        ));
+                    }
+                    if let Some(ref mut hasher) = hasher {
+                        hasher.update(&buf[..n]);
+                    }
+                    offset = end;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(error) => {
+                    return Err(format!(
+                        "cannot read {} after write: {error}",
+                        path.display()
+                    ));
+                }
+            }
+        }
+        if offset != expected.len() || meta.len() != expected.len() as u64 {
+            return Err(format!(
+                "{} post-write bytes/metadata differ from the write",
+                path.display()
+            ));
+        }
+        let sha256 = match (expected_sha256, hasher) {
+            (Some(digest), None) => {
+                debug_assert_eq!(digest, crate::checkpoint::sha256(expected));
+                digest
+            }
+            (_, Some(hasher)) => hasher.finalize().into(),
+            (None, None) => unreachable!("hasher initialized when expected_sha256 is None"),
+        };
         Ok(KnownFileState::Regular {
             dev: meta.dev(),
             ino: meta.ino(),
             nlink: meta.nlink(),
             len: meta.len(),
             mtime: seconds(&meta),
-            sha256: crate::checkpoint::sha256(&bytes),
+            sha256,
         })
     }
 
