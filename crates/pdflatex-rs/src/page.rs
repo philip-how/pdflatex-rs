@@ -838,7 +838,7 @@ impl Vm {
             return;
         };
         let existing = match self.nodes.get(box_id) {
-            Some(Node::VList(b)) => b.list,
+            Some(Node::VList(_)) => self.nodes.detach_box_list(box_id),
             _ => None,
         };
         match existing {
@@ -862,7 +862,7 @@ impl Vm {
             return;
         };
         let list = match self.nodes.get(box_id) {
-            Some(Node::VList(b)) => b.list,
+            Some(Node::VList(_)) => self.nodes.detach_box_list(box_id),
             _ => None,
         };
         self.nodes.free_node(box_id);

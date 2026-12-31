@@ -9357,6 +9357,65 @@ fn loaded_para_open_paragraph_second_pass_edit() {
     println!("{results}");
 }
 
+/// Regression for V9 open-paragraph capture + fresh-process resume when one or
+/// two `\copy0` boxes appear directly before the paragraph marker: checkpoint
+/// drivers run strictly in deep-copy mode so `paragraph_digest` and reachability
+/// match between capture and fresh-format resume.
+#[test]
+#[ignore = "requires LRS_CHECKPOINT_FORMAT"]
+fn loaded_para_open_paragraph_one_and_two_copy_capture_and_fresh_resume() {
+    let Some(format) = retained_loaded_format() else {
+        eprintln!("skipped: no retained loaded format");
+        return;
+    };
+    let root = test_root("loaded-para-copy-boxes");
+    for (label, snippet) in [
+        ("one-copy", "\\setbox0=\\hbox{box}\\copy0\n|\n\\newpage"),
+        ("two-copy", "\\setbox0=\\hbox{box}\\copy0\\copy0\n|\n\\newpage"),
+    ] {
+        let marked = PARA_MARKED.replacen("|\n\\newpage", snippet, 1);
+        assert_ne!(marked, PARA_MARKED, "marker not found in PARA_MARKED");
+        let case_root = root.join(label);
+        let source = case_root.join("src").join("trims-example.tex");
+        fs::create_dir_all(source.parent().unwrap()).expect("source dir");
+        fs::write(&source, &marked).expect("write marked source");
+
+        let pass1_dir = make_job_dir(&case_root, "pass1");
+        let pass1 = loaded_para_helper("run", &pass1_dir, &source, &format, None);
+        require_success(&pass1, &format!("{label} pass 1"));
+        let pass1_aux = pass1_dir.join("trims-example.aux");
+
+        let clean_dir = make_job_dir(&case_root, "clean-pass2");
+        fs::copy(&pass1_aux, clean_dir.join("trims-example.aux")).expect("seed clean aux");
+        let clean = loaded_para_helper("run", &clean_dir, &source, &format, None);
+        require_success(&clean, &format!("{label} clean pass 2"));
+        let clean_pdf = read(&clean_dir.join("trims-example.pdf"));
+        let clean_aux = read(&clean_dir.join("trims-example.aux"));
+
+        let cap_dir = make_job_dir(&case_root, "capture-resume");
+        fs::copy(&pass1_aux, cap_dir.join("trims-example.aux")).expect("seed capture aux");
+        let capsule_path = cap_dir.join("loaded-para.cap");
+        let capture = loaded_para_helper(
+            "capture-para-loaded",
+            &cap_dir,
+            &source,
+            &format,
+            Some(&capsule_path),
+        );
+        require_success(&capture, &format!("{label} V9 capture"));
+        let resume = loaded_para_helper(
+            "resume-para-loaded-fresh",
+            &cap_dir,
+            &source,
+            &format,
+            Some(&capsule_path),
+        );
+        require_success(&resume, &format!("{label} V9 fresh resume"));
+        assert_eq!(read(&cap_dir.join("trims-example.pdf")), clean_pdf);
+        assert_eq!(read(&cap_dir.join("trims-example.aux")), clean_aux);
+    }
+}
+
 /// V9 live-shape and capsule negatives.  Every capsule mutation is re-encoded
 /// with a valid frame digest, so the intended semantic validator must refuse,
 /// and every refusal happens before log/aux/PDF effects.

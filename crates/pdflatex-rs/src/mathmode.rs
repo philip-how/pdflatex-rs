@@ -1532,17 +1532,21 @@ impl Vm {
         };
         // §680: "Simplify a trivial box": drop an unneeded italic-correction
         // kern after a lone character.
-        if let Some(Node::HList(b)) = self.nodes.get(x).cloned() {
-            if let Some(q) = b.list {
-                if matches!(self.nodes.get(q), Some(Node::Char { .. })) {
-                    if let Some(r) = self.nodes.link(q) {
-                        if self.nodes.link(r).is_none()
+        let strip_trailing_kern = match self.nodes.get(x) {
+            Some(Node::HList(b)) => b.list.is_some_and(|q| {
+                matches!(self.nodes.get(q), Some(Node::Char { .. }))
+                    && self.nodes.link(q).is_some_and(|r| {
+                        self.nodes.link(r).is_none()
                             && matches!(self.nodes.get(r), Some(Node::Kern { .. }))
-                        {
-                            self.nodes.free_node(r);
-                            self.nodes.set_link(q, None);
-                        }
-                    }
+                    })
+            }),
+            _ => false,
+        };
+        if strip_trailing_kern {
+            if let Some(q) = self.nodes.detach_box_list(x) {
+                if let Some(r) = self.nodes.link(q) {
+                    self.nodes.free_node(r);
+                    self.nodes.set_link(q, None);
                 }
             }
         }
@@ -1570,7 +1574,7 @@ impl Vm {
             b = self.hpack(Some(b), 0, PackMode::Additional);
         }
         let p = match self.nodes.get(b) {
-            Some(Node::HList(x)) => x.list,
+            Some(Node::HList(_)) => self.nodes.detach_box_list(b),
             _ => None,
         };
         if let Some(p) = p {

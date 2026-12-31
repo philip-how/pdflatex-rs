@@ -127,15 +127,17 @@ pub struct PdfRect {
     pub bottom: i32,
 }
 
-/// Identity of the source node whose live words are read when the mark object
-/// is written (`obj_annot_ptr`).  `Whatsit` is a node in the box tree;
+/// Identity of the live mark state whose rectangle is read when the mark object
+/// is written (`obj_annot_ptr`). `Whatsit` refers to the live node, so public
+/// handlers can read and modify its geometry. `Shared` indexes the page-local
+/// state in [`PdfMarks::whatsit_states`] (so shipping never mutates shared box
+/// nodes in place while leader replicas of the same box copy still share state);
 /// `Appended` is one of the standalone `pdf_start_link_node` copies created by
-/// `append_link` for a running link.  Both survive until the page mark list
-/// has been written; the appended copies are flushed with the source page
-/// context.
+/// `append_link` for a running link.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum MarkNodeRef {
     Whatsit(NodeId),
+    Shared(usize),
     Appended(usize),
 }
 
@@ -188,6 +190,11 @@ pub(crate) struct PdfMarks {
     /// the source).  They are page-local: `<Flush |pdf_start_link_node|'s
     /// created by |append_link|>` runs after the link objects are written.
     pub appended: Vec<PdfMarkGeometry>,
+    /// Page-local mutable `(object, geometry)` overlay for visited
+    /// `StartLink`/`Annot` whatsits, keyed by `(shared_box_path, node_id)`.
+    pub whatsit_states: Vec<(crate::pdf::PdfObjId, PdfMarkGeometry)>,
+    pub whatsit_index: std::collections::HashMap<(Box<[NodeId]>, NodeId), usize>,
+    pub shared_box_path: Vec<NodeId>,
     pub generation: u64,
 }
 
@@ -201,7 +208,18 @@ impl PdfMarks {
             && self.dests.is_empty()
             && self.link_stack.is_empty()
             && self.appended.is_empty()
+            && self.whatsit_states.is_empty()
+            && self.whatsit_index.is_empty()
+            && self.shared_box_path.is_empty()
             && self.generation == 0
+    }
+
+    /// Clear page-local per-visit whatsit overlay state after page mark
+    /// emission completes.
+    pub(crate) fn clear_page_whatsits(&mut self) {
+        self.whatsit_states.clear();
+        self.whatsit_index.clear();
+        self.shared_box_path.clear();
     }
 
     /// `<Reset PDF mark lists>` at page start.  The link stack is *not*
@@ -213,6 +231,7 @@ impl PdfMarks {
         self.links.clear();
         self.dests.clear();
         self.appended.clear();
+        self.clear_page_whatsits();
         self.generation = self.generation.wrapping_add(1);
         for level in &mut self.link_stack {
             level.reference = None;

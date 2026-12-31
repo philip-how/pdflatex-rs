@@ -791,6 +791,9 @@ impl Session {
         // Format restore replaces `State::pdf`; the elapsed timer is
         // runtime-only and must start at this attempt.
         vm.pdf.reset_timer((secs, micros));
+        // Sessions own `Vm` privately and never expose raw arena `NodeId`s to
+        // external Rust callers, so CoW box sublist sharing is safe throughout.
+        vm.state.nodes.set_cow_box_sharing(true);
         let setup = prepared.elapsed();
         let continuity = match continuity_request {
             Some(token) => {

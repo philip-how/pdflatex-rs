@@ -606,10 +606,10 @@ impl Vm {
         let mut resources = PdfResources::default();
         let traversal = match self.nodes.get(p) {
             Some(Node::VList(_)) => {
-                self.vlist_out(&box_node, &mut builder, &mut cursor, &mut resources, -1)
+                self.vlist_out(p, &box_node, &mut builder, &mut cursor, &mut resources, -1)
             }
             Some(Node::HList(_)) => {
-                self.hlist_out(&box_node, &mut builder, &mut cursor, &mut resources, -1)
+                self.hlist_out(p, &box_node, &mut builder, &mut cursor, &mut resources, -1)
             }
             _ => unreachable!("checked above"),
         };
@@ -1533,6 +1533,28 @@ impl Vm {
 
     fn hlist_out(
         &mut self,
+        this_box_id: NodeId,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        resources: &mut PdfResources,
+        level: i32,
+    ) -> Result<(), ShipoutError> {
+        let pushed_shared = this_box
+            .list
+            .is_some_and(|head| self.nodes.is_shared_head(head));
+        if pushed_shared {
+            self.pdf_marks.shared_box_path.push(this_box_id);
+        }
+        let result = self.hlist_out_inner(this_box, content, cursor, resources, level);
+        if pushed_shared {
+            self.pdf_marks.shared_box_path.pop();
+        }
+        result
+    }
+
+    fn hlist_out_inner(
+        &mut self,
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
@@ -1583,7 +1605,7 @@ impl Vm {
                         let child = child.clone();
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.hlist_out(&child, content, cursor, resources, level)?;
+                        self.hlist_out(id, &child, content, cursor, resources, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -1595,7 +1617,7 @@ impl Vm {
                         let child = child.clone();
                         cursor.v = base_line + child.shift as i64;
                         let edge = cursor.h + child.width as i64;
-                        self.vlist_out(&child, content, cursor, resources, level)?;
+                        self.vlist_out(id, &child, content, cursor, resources, level)?;
                         cursor.h = edge;
                         cursor.v = base_line;
                     }
@@ -1726,6 +1748,28 @@ impl Vm {
 
     fn vlist_out(
         &mut self,
+        this_box_id: NodeId,
+        this_box: &BoxNode,
+        content: &mut ContentBuilder,
+        cursor: &mut Cursor,
+        resources: &mut PdfResources,
+        level: i32,
+    ) -> Result<(), ShipoutError> {
+        let pushed_shared = this_box
+            .list
+            .is_some_and(|head| self.nodes.is_shared_head(head));
+        if pushed_shared {
+            self.pdf_marks.shared_box_path.push(this_box_id);
+        }
+        let result = self.vlist_out_inner(this_box, content, cursor, resources, level);
+        if pushed_shared {
+            self.pdf_marks.shared_box_path.pop();
+        }
+        result
+    }
+
+    fn vlist_out_inner(
+        &mut self,
         this_box: &BoxNode,
         content: &mut ContentBuilder,
         cursor: &mut Cursor,
@@ -1770,7 +1814,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.hlist_out(&child, content, cursor, resources, level)?;
+                        self.hlist_out(id, &child, content, cursor, resources, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -1783,7 +1827,7 @@ impl Vm {
                         cursor.v += child.height as i64;
                         let save_v = cursor.v;
                         cursor.h = left_edge + child.shift as i64;
-                        self.vlist_out(&child, content, cursor, resources, level)?;
+                        self.vlist_out(id, &child, content, cursor, resources, level)?;
                         cursor.v = save_v + child.depth as i64;
                         cursor.h = left_edge;
                     }
@@ -1984,9 +2028,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, resources, level)
+                            self.vlist_out(leader_id, &box_node, content, cursor, resources, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, resources, level)
+                            self.hlist_out(leader_id, &box_node, content, cursor, resources, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -2086,9 +2130,9 @@ impl Vm {
                         let outer = self.doing_leaders;
                         self.doing_leaders = true;
                         let result = if is_vlist {
-                            self.vlist_out(&box_node, content, cursor, resources, level)
+                            self.vlist_out(leader_id, &box_node, content, cursor, resources, level)
                         } else {
-                            self.hlist_out(&box_node, content, cursor, resources, level)
+                            self.hlist_out(leader_id, &box_node, content, cursor, resources, level)
                         };
                         self.doing_leaders = outer;
                         result?;
@@ -2262,9 +2306,9 @@ impl Vm {
             };
             let mut resources = PdfResources::default();
             if is_vlist {
-                self.vlist_out(&root, &mut builder, &mut cursor, &mut resources, -1)?;
+                self.vlist_out(def.box_node, &root, &mut builder, &mut cursor, &mut resources, -1)?;
             } else {
-                self.hlist_out(&root, &mut builder, &mut cursor, &mut resources, -1)?;
+                self.hlist_out(def.box_node, &root, &mut builder, &mut cursor, &mut resources, -1)?;
             }
             builder.end_text();
             self.pdf_graphics
@@ -4163,11 +4207,63 @@ impl Vm {
         Ok(())
     }
 
+    /// Read or initialize the page-local live `(object, geometry)` slot for a
+    /// visited link/annotation whatsit node.  Keying by `(shared_box_path, id)`
+    /// keeps CoW box copies independent while preserving pdfTeX's in-place
+    /// mutation semantics across leader replicas of the same box instance.
+    fn mark_node_visit_slot(
+        &mut self,
+        id: NodeId,
+    ) -> Result<(MarkNodeRef, PdfObjId, PdfMarkGeometry), ShipoutError> {
+        if self.pdf_marks.shared_box_path.is_empty() {
+            let (object, geometry) = self.mark_node_fields(id)?;
+            return Ok((MarkNodeRef::Whatsit(id), object, geometry));
+        }
+        let key: (Box<[NodeId]>, NodeId) = (
+            self.pdf_marks.shared_box_path.as_slice().into(),
+            id,
+        );
+        if let Some(&slot) = self.pdf_marks.whatsit_index.get(&key) {
+            let (object, geometry) = self.pdf_marks.whatsit_states[slot];
+            return Ok((MarkNodeRef::Shared(slot), object, geometry));
+        }
+        let (object, geometry) = self.mark_node_fields(id)?;
+        let slot = self.pdf_marks.whatsit_states.len();
+        self.pdf_marks.whatsit_states.push((object, geometry));
+        self.pdf_marks.whatsit_index.insert(key, slot);
+        Ok((MarkNodeRef::Shared(slot), object, geometry))
+    }
+
+    fn set_mark_slot_fields(
+        &mut self,
+        node: MarkNodeRef,
+        object: PdfObjId,
+        geometry: PdfMarkGeometry,
+    ) -> Result<(), ShipoutError> {
+        match node {
+            MarkNodeRef::Whatsit(id) => self.set_mark_node_fields(id, object, geometry),
+            MarkNodeRef::Shared(slot) => {
+                self.pdf_marks.whatsit_states[slot] = (object, geometry);
+                Ok(())
+            }
+            MarkNodeRef::Appended(_) => unreachable!("appended links have no source whatsit"),
+        }
+    }
+
     /// Write-time read of the rectangle fields (`obj_annot_ptr(i)` in
     /// `<Write out PDF annotations>`/`<Write out PDF link annotations>`).
     fn mark_geometry(&self, node: MarkNodeRef) -> Result<PdfMarkGeometry, ShipoutError> {
         match node {
             MarkNodeRef::Whatsit(id) => Ok(self.mark_node_fields(id)?.1),
+            MarkNodeRef::Shared(slot) => self
+                .pdf_marks
+                .whatsit_states
+                .get(slot)
+                .map(|(_, geometry)| *geometry)
+                .ok_or(ShipoutError::UnsupportedWhatsit {
+                    node: "link/annotation marker",
+                    at: NodeId(0),
+                }),
             MarkNodeRef::Appended(index) => self.pdf_marks.appended.get(index).copied().ok_or(
                 ShipoutError::UnsupportedWhatsit {
                     node: "appended running link node",
@@ -4184,6 +4280,11 @@ impl Vm {
             MarkNodeRef::Whatsit(id) => {
                 if let Ok((object, _)) = self.mark_node_fields(id) {
                     let _ = self.set_mark_node_fields(id, object, geometry);
+                }
+            }
+            MarkNodeRef::Shared(slot) => {
+                if let Some((_, stored)) = self.pdf_marks.whatsit_states.get_mut(slot) {
+                    *stored = geometry;
                 }
             }
             MarkNodeRef::Appended(index) => {
@@ -4273,7 +4374,7 @@ impl Vm {
         if self.doing_leaders {
             return Ok(());
         }
-        let (object, geometry) = self.mark_node_fields(id)?;
+        let (slot, object, geometry) = self.mark_node_visit_slot(id)?;
         let object = if self.state.pdf_objects.is_scheduled(object) {
             self.state.pdf_objects.reserve(PdfObjectKind::Other)
         } else {
@@ -4292,11 +4393,11 @@ impl Vm {
             cursor,
             self.pdf_graphics_page_height(),
         )?;
-        self.set_mark_node_fields(id, object, PdfMarkGeometry::from_rect(rect))?;
+        self.set_mark_slot_fields(slot, object, PdfMarkGeometry::from_rect(rect))?;
         self.pdf_marks.annots.push(PageAnnot {
             object,
             data,
-            node: MarkNodeRef::Whatsit(id),
+            node: slot,
         });
         Ok(())
     }
@@ -4319,7 +4420,7 @@ impl Vm {
                 message: "link annotations cannot be inside an XForm",
             });
         }
-        let (mut object, geometry) = self.mark_node_fields(id)?;
+        let (slot, mut object, geometry) = self.mark_node_visit_slot(id)?;
         if self.state.pdf_objects.is_scheduled(object) {
             object = self.state.pdf_objects.reserve(PdfObjectKind::Other);
         }
@@ -4352,20 +4453,20 @@ impl Vm {
             cursor,
             self.pdf_graphics_page_height(),
         )?;
-        self.set_mark_node_fields(id, object, PdfMarkGeometry::from_rect(rect))?;
+        self.set_mark_slot_fields(slot, object, PdfMarkGeometry::from_rect(rect))?;
         let generation = self.pdf_marks.generation;
         self.pdf_marks.link_stack.push(LinkLevel {
             nesting_level: level,
             link,
             snapshot,
-            reference: Some(MarkNodeRef::Whatsit(id)),
+            reference: Some(slot),
             reference_page: generation,
         });
         self.pdf_marks.links.push(PageLink {
             object,
             attr,
             action,
-            node: MarkNodeRef::Whatsit(id),
+            node: slot,
         });
         Ok(())
     }
@@ -4617,6 +4718,7 @@ impl Vm {
             let body = self.dest_object_body(&dest, page, page_height, &config);
             bodies.push((dest.object, body));
         }
+        self.pdf_marks.clear_page_whatsits();
         Ok((refs, bodies))
     }
 

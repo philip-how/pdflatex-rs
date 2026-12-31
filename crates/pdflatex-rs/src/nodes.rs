@@ -1425,6 +1425,19 @@ pub struct NodeArena {
     links: Vec<u32>,
     tags: Vec<u8>,
     slots: Vec<std::mem::MaybeUninit<Node>>,
+    /// Lazily allocated extra-owner reference counts on the head node of a
+    /// shared `HList`/`VList` sublist (`0` = uniquely owned; `k > 0` = `k`
+    /// additional boxes share the sublist rooted at this head).  Empty until
+    /// the first shared retain; whenever non-empty, `rc.len() == slots.len()`.
+    rc: Vec<u32>,
+    /// Total number of live extra sublist shares (`sum(rc)`).  Zero in the
+    /// common unshared state, making format-capture materialization O(1).
+    shared_refs: usize,
+    /// Opt-in copy-on-write sharing for TeX's `\copy`/`\unhcopy`/`\unvcopy`.
+    /// False by default so publicly accessible `Vm`s, `-ini` format creation,
+    /// and checkpoint drivers always deep-copy with distinct `NodeId`s; enabled
+    /// only in privately owned non-INITEX CLI compilation and `Session`.
+    cow_box_sharing: bool,
     free: Vec<NodeId>,
 }
 
@@ -1447,6 +1460,9 @@ impl Clone for NodeArena {
             links: self.links.clone(),
             tags: Vec::with_capacity(self.tags.len()),
             slots: Vec::with_capacity(self.slots.len()),
+            rc: self.rc.clone(),
+            shared_refs: self.shared_refs,
+            cow_box_sharing: self.cow_box_sharing,
             free: self.free.clone(),
         };
         for (&tag, slot) in self.tags.iter().zip(self.slots.iter()) {
@@ -1481,6 +1497,10 @@ pub(crate) struct FormatNodeArena {
 
 impl NodeArena {
     pub(crate) fn capture_format(mut self, capture: &mut TokenCapture) -> FormatNodeArena {
+        assert_eq!(
+            self.shared_refs, 0,
+            "cannot serialize a copy-on-write shared node arena"
+        );
         let slots = (0..self.slots.len())
             .map(|i| {
                 if self.tags[i] != TAG_FREE {
@@ -1516,6 +1536,9 @@ impl NodeArena {
             links: vec![0; len],
             tags: Vec::with_capacity(len),
             slots: Vec::with_capacity(len),
+            rc: Vec::new(),
+            shared_refs: 0,
+            cow_box_sharing: false,
             free: value.free,
         };
         // Use the as-yet-unpopulated link array to reject duplicate free
@@ -1558,6 +1581,9 @@ impl NodeArena {
             links: vec![0],
             tags: vec![TAG_FREE],
             slots: vec![std::mem::MaybeUninit::uninit()],
+            rc: Vec::new(),
+            shared_refs: 0,
+            cow_box_sharing: false,
             free: Vec::new(),
         }
     }
@@ -1567,19 +1593,27 @@ impl NodeArena {
         if let Some(id) = self.free.pop() {
             let i = id.0 as usize;
             debug_assert_eq!(self.tags[i], TAG_FREE);
+            debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
             self.links[i] = 0;
             self.slots[i].write(node);
             self.tags[i] = tag;
             i
         } else {
             let i = self.slots.len();
-            if i == self.links.capacity() || i == self.tags.capacity() || i == self.slots.capacity()
+            let has_rc = !self.rc.is_empty();
+            if i == self.links.capacity()
+                || i == self.tags.capacity()
+                || i == self.slots.capacity()
+                || (has_rc && i == self.rc.capacity())
             {
                 self.reserve_slot();
             }
             self.links.push(0);
             self.slots.push(std::mem::MaybeUninit::new(node));
             self.tags.push(tag);
+            if has_rc {
+                self.rc.push(0);
+            }
             i
         }
     }
@@ -1592,6 +1626,9 @@ impl NodeArena {
         self.links.reserve(1);
         self.tags.reserve(1);
         self.slots.reserve(1);
+        if !self.rc.is_empty() {
+            self.rc.reserve(1);
+        }
     }
 
     /// `get_node` (§125).
@@ -1609,6 +1646,7 @@ impl NodeArena {
         if i != 0 && i < self.tags.len() {
             let tag = self.tags[i];
             if tag != TAG_FREE {
+                debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
                 self.free.push(id);
                 self.tags[i] = TAG_FREE;
                 self.links[i] = 0;
@@ -1796,6 +1834,18 @@ impl NodeArena {
     /// `copy_node_list` (§204): a deep copy of a list and all its sublists.
     /// Token lists are shared handles, as in TeX's reference counts.
     pub fn copy_node_list(&mut self, id: Option<NodeId>) -> Option<NodeId> {
+        self.copy_node_list_impl::<false>(id)
+    }
+
+    /// Copy-on-write list copy for TeX's `\copy`, `\unhcopy`, and `\unvcopy`.
+    /// Each `HList`/`VList` allocates a fresh outer wrapper box node and
+    /// shares its non-empty `b.list` in O(1) via `rc`; all mutation/unboxing
+    /// paths call [`detach_box_list`] before modifying a box's interior list.
+    pub(crate) fn copy_node_list_shared(&mut self, id: Option<NodeId>) -> Option<NodeId> {
+        self.copy_node_list_impl::<true>(id)
+    }
+
+    fn copy_node_list_impl<const SHARED: bool>(&mut self, id: Option<NodeId>) -> Option<NodeId> {
         let mut head: Option<NodeId> = None;
         let mut tail: Option<NodeId> = None;
         let mut p = id;
@@ -1837,15 +1887,15 @@ impl NodeArena {
                 }
                 Node::HList(b) => {
                     let mut b = *b;
-                    if b.list.is_some() {
-                        b.list = self.copy_node_list(b.list);
+                    if b.list.is_some() && !(SHARED && self.retain_box_list(b.list)) {
+                        b.list = self.copy_node_list_impl::<SHARED>(b.list);
                     }
                     self.alloc_with_tag(TAG_BOX, Node::HList(b))
                 }
                 Node::VList(b) => {
                     let mut b = *b;
-                    if b.list.is_some() {
-                        b.list = self.copy_node_list(b.list);
+                    if b.list.is_some() && !(SHARED && self.retain_box_list(b.list)) {
+                        b.list = self.copy_node_list_impl::<SHARED>(b.list);
                     }
                     self.alloc_with_tag(TAG_BOX, Node::VList(b))
                 }
@@ -1880,7 +1930,7 @@ impl NodeArena {
                 } => {
                     let (font, character, list, subtype) = (*font, *character, *list, *subtype);
                     let list = if list.is_some() {
-                        self.copy_node_list(list)
+                        self.copy_node_list_impl::<SHARED>(list)
                     } else {
                         None
                     };
@@ -1920,7 +1970,7 @@ impl NodeArena {
                     self.alloc_with_tag(TAG_POD, Node::Span { width, span })
                 }
                 _ => {
-                    let node = self.copy_node_slow(i);
+                    let node = self.copy_node_slow_impl::<SHARED>(i);
                     let tag = node_tag(&node);
                     self.alloc_with_tag(tag, node)
                 }
@@ -1937,40 +1987,44 @@ impl NodeArena {
     }
 
     #[inline(never)]
-    fn copy_node_slow(&mut self, i: usize) -> Node {
+    fn copy_node_slow_impl<const SHARED: bool>(&mut self, i: usize) -> Node {
         // SAFETY: caller verified `self.tags[i] != TAG_FREE`.
         let mut node = unsafe { self.slots[i].assume_init_ref() }.clone();
         match &mut node {
             Node::Unset(u) => {
-                u.list = self.copy_node_list(u.list);
+                u.list = self.copy_node_list_impl::<SHARED>(u.list);
                 u.span_head = self.copy_span_list(u.span_head);
             }
             Node::Ins { list, .. } => {
-                *list = self.copy_node_list(*list);
+                *list = self.copy_node_list_impl::<SHARED>(*list);
             }
             Node::Adjust(list) => {
-                *list = self.copy_node_list(*list);
+                *list = self.copy_node_list_impl::<SHARED>(*list);
             }
             Node::Disc {
                 pre_break,
                 post_break,
                 ..
             } => {
-                *pre_break = self.copy_node_list(*pre_break);
-                *post_break = self.copy_node_list(*post_break);
+                *pre_break = self.copy_node_list_impl::<SHARED>(*pre_break);
+                *post_break = self.copy_node_list_impl::<SHARED>(*post_break);
             }
             Node::Glue { leader, .. } => {
-                *leader = self.copy_node_list(*leader);
+                *leader = self.copy_node_list_impl::<SHARED>(*leader);
             }
             Node::Noad(n) => {
                 for field in [&mut n.nucleus, &mut n.supscr, &mut n.subscr, &mut n.accent] {
                     match field {
-                        MathField::SubBox(id) => *id = self.copy_node_list(Some(*id)).unwrap(),
-                        MathField::SubMlist(list) => *list = self.copy_node_list(*list),
+                        MathField::SubBox(id) => {
+                            *id = self.copy_node_list_impl::<SHARED>(Some(*id)).unwrap()
+                        }
+                        MathField::SubMlist(list) => {
+                            *list = self.copy_node_list_impl::<SHARED>(*list)
+                        }
                         _ => {}
                     }
                 }
-                n.new_hlist = self.copy_node_list(n.new_hlist);
+                n.new_hlist = self.copy_node_list_impl::<SHARED>(n.new_hlist);
             }
             Node::Choice {
                 display,
@@ -1978,14 +2032,115 @@ impl NodeArena {
                 script,
                 script_script,
             } => {
-                *display = self.copy_node_list(*display);
-                *text = self.copy_node_list(*text);
-                *script = self.copy_node_list(*script);
-                *script_script = self.copy_node_list(*script_script);
+                *display = self.copy_node_list_impl::<SHARED>(*display);
+                *text = self.copy_node_list_impl::<SHARED>(*text);
+                *script = self.copy_node_list_impl::<SHARED>(*script);
+                *script_script = self.copy_node_list_impl::<SHARED>(*script_script);
             }
             _ => {}
         }
         node
+    }
+
+    /// Whether copy-on-write box sublist sharing is enabled for TeX primitives.
+    #[cfg(test)]
+    #[inline]
+    pub(crate) fn cow_box_sharing(&self) -> bool {
+        self.cow_box_sharing
+    }
+
+    /// Enable or disable copy-on-write box sublist sharing for internally-owned
+    /// TeX execution.  Disabling when no shares remain releases the `rc` table.
+    #[inline]
+    pub(crate) fn set_cow_box_sharing(&mut self, enabled: bool) {
+        self.cow_box_sharing = enabled;
+        if !enabled && self.shared_refs == 0 {
+            self.rc.clear();
+        }
+    }
+
+    /// Copy a list for TeX's `\copy`, `\unhcopy`, and `\unvcopy`, using
+    /// copy-on-write box sublist sharing only when `cow_box_sharing` is active.
+    #[inline]
+    pub(crate) fn copy_node_list_for_tex(&mut self, id: Option<NodeId>) -> Option<NodeId> {
+        if self.cow_box_sharing {
+            self.copy_node_list_shared(id)
+        } else {
+            self.copy_node_list(id)
+        }
+    }
+
+    /// Whether `id` is the head of a copy-on-write shared box sublist.
+    #[inline]
+    pub(crate) fn is_shared_head(&self, id: NodeId) -> bool {
+        self.shared_refs != 0 && self.rc.get(id.0 as usize).copied().unwrap_or(0) > 0
+    }
+
+    #[inline]
+    fn retain_box_list(&mut self, child: Option<NodeId>) -> bool {
+        let Some(head) = child else {
+            return true;
+        };
+        if self.rc.is_empty() {
+            self.rc.resize(self.slots.len(), 0);
+        }
+        let i = head.0 as usize;
+        if let Some(rc) = self.rc.get_mut(i) {
+            if let Some(next_rc) = rc.checked_add(1) {
+                *rc = next_rc;
+                self.shared_refs += 1;
+                return true;
+            }
+        }
+        false
+    }
+
+    #[inline]
+    fn release_box_list(&mut self, child: Option<NodeId>) -> Option<NodeId> {
+        let head = child?;
+        if self.shared_refs == 0 {
+            return Some(head);
+        }
+        let i = head.0 as usize;
+        if let Some(rc) = self.rc.get_mut(i) {
+            if *rc > 0 {
+                *rc -= 1;
+                self.shared_refs -= 1;
+                return None;
+            }
+        }
+        Some(head)
+    }
+
+    /// Ensure the sublist of `HList`/`VList` node `box_id` is uniquely owned
+    /// at its top level before a caller unboxes, splits, or mutates it.
+    /// Nested child boxes keep O(1) structural sharing via `copy_node_list_shared`.
+    pub(crate) fn detach_box_list(&mut self, box_id: NodeId) -> Option<NodeId> {
+        let list = match self.get(box_id) {
+            Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
+            _ => return None,
+        };
+        let head = list?;
+        if self.shared_refs == 0 {
+            return Some(head);
+        }
+        let hi = head.0 as usize;
+        if self.rc.get(hi).copied().unwrap_or(0) == 0 {
+            return Some(head);
+        }
+        self.rc[hi] -= 1;
+        self.shared_refs -= 1;
+        let owned = self.copy_node_list_shared(Some(head));
+        let bi = box_id.0 as usize;
+        debug_assert_ne!(self.tags[bi], TAG_FREE);
+        // SAFETY: `self.get(box_id)` verified `slots[bi]` is initialized as
+        // `HList`/`VList`.  Mutating `b.list` in place preserves the variant
+        // and its fast `TAG_BOX` tag.
+        match unsafe { self.slots[bi].assume_init_mut() } {
+            Node::HList(b) | Node::VList(b) => b.list = owned,
+            _ => unreachable!(),
+        }
+        owned
     }
 
     /// `flush_node_list` (§202): free a list and every sublist.
@@ -1999,25 +2154,28 @@ impl NodeArena {
             }
             let next_raw = self.links[i];
             if tag == TAG_POD {
+                debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
                 // Leaf POD node: never read the 120-byte `slots[i]` or invoke
                 // drop glue—just release the slot using the 1-byte tag array.
                 self.free.push(cur);
                 self.links[i] = 0;
                 self.tags[i] = TAG_FREE;
             } else if tag == TAG_BOX {
+                debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
                 // SAFETY: `tag == TAG_BOX` guarantees `slots[i]` is initialized
                 // as `Node::HList` or `Node::VList` (no Drop).
                 let child = match unsafe { self.slots[i].assume_init_ref() } {
                     Node::HList(b) | Node::VList(b) => b.list,
                     _ => unreachable!(),
                 };
-                if child.is_some() {
-                    self.flush_node_list(child);
+                if let Some(child) = self.release_box_list(child) {
+                    self.flush_node_list(Some(child));
                 }
                 self.free.push(cur);
                 self.links[i] = 0;
                 self.tags[i] = TAG_FREE;
             } else if tag == TAG_SINGLE_CHILD {
+                debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
                 // SAFETY: `tag == TAG_SINGLE_CHILD` guarantees `slots[i]` is
                 // initialized as a POD single-child variant (no Drop).
                 let child = match unsafe { self.slots[i].assume_init_ref() } {
@@ -2042,9 +2200,13 @@ impl NodeArena {
 
     #[inline(never)]
     fn flush_node_slow(&mut self, cur: NodeId, i: usize) {
+        debug_assert!(self.rc.is_empty() || self.rc[i] == 0);
         // SAFETY: caller verified `self.tags[i] == TAG_SLOW != TAG_FREE`.
         let child = match unsafe { self.slots[i].assume_init_ref() } {
-            Node::HList(b) | Node::VList(b) => b.list,
+            Node::HList(b) | Node::VList(b) => {
+                let child = b.list;
+                self.release_box_list(child)
+            }
             Node::Ins { list, .. }
             | Node::Adjust(list)
             | Node::Ligature { list, .. }
@@ -2284,7 +2446,7 @@ impl Vm {
                     BOX_CODE => self.eqtb.void_box_reg(n),
                     COPY_CODE => {
                         let b = self.eqtb.box_regs.get(n);
-                        self.nodes.copy_node_list(b)
+                        self.nodes.copy_node_list_for_tex(b)
                     }
                     _ => self.last_box(),
                 }
@@ -2637,18 +2799,19 @@ impl Vm {
             self.error();
             return;
         }
-        let list = match self.nodes.get(p) {
-            Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
-            _ => None,
-        };
         // pdftex.web:30178-30186: margin kerns belong to the line that was
         // broken; they are removed from the top level of unboxed material
         // in both the copy and the emptying form.
         if copy {
-            let copied = self.nodes.copy_node_list(list);
+            let list = match self.nodes.get(p) {
+                Some(Node::HList(b)) | Some(Node::VList(b)) => b.list,
+                _ => None,
+            };
+            let copied = self.nodes.copy_node_list_for_tex(list);
             let copied = self.strip_margin_kerns(copied);
             self.append_list(copied);
         } else {
+            let list = self.nodes.detach_box_list(p);
             self.eqtb.void_box_reg(n);
             self.nodes.free_node(p);
             let list = self.strip_margin_kerns(list);
@@ -3877,21 +4040,19 @@ impl Vm {
         self.split_bot_mark = None;
         self.vsplit_init_marks();
         let v = self.eqtb.box_regs.get(n)?;
-        let list = match self.nodes.get(v) {
-            Some(Node::VList(b)) => b.list,
-            _ => {
-                self.print_err("");
-                self.print_esc("vsplit");
-                self.print_str(" needs a ");
-                self.print_esc("vbox");
-                self.help(&[
-                    "The box you are trying to split is an \\hbox.",
-                    "I can't split such a box, so I'll leave it alone.",
-                ]);
-                self.error();
-                return None;
-            }
-        };
+        if !matches!(self.nodes.get(v), Some(Node::VList(_))) {
+            self.print_err("");
+            self.print_esc("vsplit");
+            self.print_str(" needs a ");
+            self.print_esc("vbox");
+            self.help(&[
+                "The box you are trying to split is an \\hbox.",
+                "I can't split such a box, so I'll leave it alone.",
+            ]);
+            self.error();
+            return None;
+        }
+        let list = self.nodes.detach_box_list(v);
         let max_depth = self.eqtb.dimen_par(SPLIT_MAX_DEPTH_CODE);
         let split_top = self.eqtb.glue_par(SPLIT_TOP_SKIP_CODE);
         let q = self.vert_break(list, h, max_depth).0;
@@ -5823,5 +5984,523 @@ mod tests {
         assert_eq!(list, Some(b));
         vm.pop_nest();
         assert_eq!(vm.cur_list.head, outer);
+    }
+
+    #[test]
+    fn cow_copy_and_flush_all_orders_free_every_node() {
+        // Test all 6 flush permutations of (orig, copy, unvcopy_box), including
+        // mutating outer box dims via `get_mut` (demoting `TAG_BOX` -> `TAG_SLOW`).
+        let orders = [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ];
+        for order in orders {
+            let mut arena = NodeArena::new();
+            let c1 = arena.alloc(Node::Char {
+                font: FontId(1),
+                character: b'a',
+            });
+            let c2 = arena.alloc(Node::Char {
+                font: FontId(1),
+                character: b'b',
+            });
+            arena.set_link(c1, Some(c2));
+            let line = arena.alloc(Node::HList(BoxNode {
+                width: 100,
+                height: 50,
+                depth: 0,
+                list: Some(c1),
+                ..BoxNode::empty(0)
+            }));
+            let orig = arena.alloc(Node::VList(BoxNode {
+                width: 100,
+                height: 50,
+                depth: 0,
+                list: Some(line),
+                ..BoxNode::empty(0)
+            }));
+            let copy = arena.copy_node_list_shared(Some(orig)).unwrap();
+            assert_eq!(arena.shared_refs, 1);
+            assert!(arena.is_shared_head(line));
+            // Simulate `\wd1=200sp` (demotes `copy` from `TAG_BOX` to `TAG_SLOW`).
+            if let Some(Node::VList(b)) = arena.get_mut(copy) {
+                b.width = 200;
+            }
+            // Simulate `\unvcopy` into a third vbox: copies the spine `line`
+            // wrapper and retains `c1`.
+            let unvcopy_list = arena.copy_node_list_shared(Some(line));
+            let unvcopy_box = arena.alloc(Node::VList(BoxNode {
+                width: 100,
+                height: 50,
+                depth: 0,
+                list: unvcopy_list,
+                ..BoxNode::empty(0)
+            }));
+            assert_eq!(arena.shared_refs, 2);
+            assert!(arena.is_shared_head(c1));
+
+            let boxes = [orig, copy, unvcopy_box];
+            for idx in order {
+                arena.flush_node_list(Some(boxes[idx]));
+            }
+            assert_eq!(arena.live_count(), 0, "order {order:?} leaked nodes");
+            assert_eq!(arena.shared_refs, 0, "order {order:?} leaked shared_refs");
+        }
+    }
+
+    #[test]
+    fn cow_unbox_vsplit_and_margin_kern_detach_preserve_original() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let r1 = vm.nodes.alloc(Node::Rule {
+            width: 10 * 65536,
+            height: 10 * 65536,
+            depth: 0,
+        });
+        let r2 = vm.nodes.alloc(Node::Rule {
+            width: 20 * 65536,
+            height: 10 * 65536,
+            depth: 0,
+        });
+        let l1 = vm.hpack(Some(r1), 0, PackMode::Additional);
+        let l2 = vm.hpack(Some(r2), 0, PackMode::Additional);
+        let glue = vm.nodes.alloc(Node::Glue {
+            spec: crate::eqtb::GlueSpec {
+                width: 10 * 65536,
+                ..crate::eqtb::GlueSpec::default()
+            },
+            subtype: NORMAL,
+            leader: None,
+        });
+        vm.nodes.set_link(l1, Some(glue));
+        vm.nodes.set_link(glue, Some(l2));
+        let orig = vm.vpack(Some(l1), 0, PackMode::Additional, MAX_DIMEN);
+        vm.assign_box_reg(0, Some(orig), false);
+
+        // CoW copy into box 1, then `\vsplit 1 to 12pt`.
+        let copy = vm.nodes.copy_node_list_shared(Some(orig)).unwrap();
+        vm.assign_box_reg(1, Some(copy), false);
+        assert!(vm.nodes.shared_refs > 0);
+        let split_top = vm.vsplit(1, 12 * 65536).expect("vsplit result");
+        vm.nodes.flush_node_list(Some(split_top));
+        vm.assign_box_reg(1, None, false);
+
+        // Original box 0 must still contain both lines and the glue intact.
+        let orig_list = match vm.nodes.get(orig) {
+            Some(Node::VList(b)) => b.list,
+            _ => panic!("expected VList"),
+        };
+        let n1 = orig_list.expect("first line");
+        let g = vm.nodes.link(n1).expect("glue");
+        let n2 = vm.nodes.link(g).expect("second line");
+        assert!(matches!(vm.nodes.get(n1), Some(Node::HList(b)) if b.width == 10 * 65536));
+        assert!(matches!(vm.nodes.get(g), Some(Node::Glue { .. })));
+        assert!(matches!(vm.nodes.get(n2), Some(Node::HList(b)) if b.width == 20 * 65536));
+
+        // MarginKern stripping on `\unhcopy` must leave original hbox intact.
+        let mk = vm.nodes.alloc(Node::MarginKern {
+            width: -65536,
+            font: FontId(1),
+            character: b'x',
+            side: MarginSide::Left,
+        });
+        let r3 = vm.nodes.alloc(Node::Rule {
+            width: 5 * 65536,
+            height: 5 * 65536,
+            depth: 0,
+        });
+        vm.nodes.set_link(mk, Some(r3));
+        let hbox = vm.hpack(Some(mk), 0, PackMode::Additional);
+        let hcopy = vm.nodes.copy_node_list_shared(Some(hbox)).unwrap();
+        let detached = vm.nodes.detach_box_list(hcopy);
+        vm.nodes.free_node(hcopy);
+        let stripped = vm.strip_margin_kerns(detached);
+        assert!(matches!(
+            stripped.and_then(|id| vm.nodes.get(id)),
+            Some(Node::Rule { .. })
+        ));
+        let orig_head = match vm.nodes.get(hbox) {
+            Some(Node::HList(b)) => b.list.unwrap(),
+            _ => panic!("expected HList"),
+        };
+        assert!(matches!(
+            vm.nodes.get(orig_head),
+            Some(Node::MarginKern { .. })
+        ));
+
+        vm.nodes.flush_node_list(stripped);
+        vm.nodes.flush_node_list(Some(hbox));
+        vm.assign_box_reg(0, None, false);
+        assert_eq!(vm.nodes.live_count(), 0);
+        assert_eq!(vm.nodes.shared_refs, 0);
+    }
+
+    #[test]
+    fn cow_arena_clone_isolation() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.nodes.set_cow_box_sharing(true);
+        let ch = vm.nodes.alloc(Node::Char {
+            font: FontId(1),
+            character: b'z',
+        });
+        let b0 = vm.nodes.alloc(Node::HList(BoxNode {
+            width: 100,
+            height: 50,
+            depth: 0,
+            list: Some(ch),
+            ..BoxNode::empty(0)
+        }));
+        let b1 = vm.nodes.copy_node_list_for_tex(Some(b0)).unwrap();
+        vm.assign_box_reg(0, Some(b0), false);
+        vm.assign_box_reg(1, Some(b1), false);
+        assert_eq!(vm.nodes.shared_refs, 1);
+
+        // Clone arena (as SessionSnapshot does), then detach/mutate live arena.
+        let mut cloned_arena = vm.nodes.clone();
+        assert_eq!(cloned_arena.shared_refs, 1);
+        assert!(cloned_arena.cow_box_sharing());
+        let detached = vm.nodes.detach_box_list(b1);
+        assert_ne!(detached, Some(ch));
+        assert_eq!(vm.nodes.shared_refs, 0);
+        // Cloned arena must still cleanly own and flush its shared copy.
+        cloned_arena.flush_node_list(Some(b0));
+        assert_eq!(cloned_arena.shared_refs, 0);
+        cloned_arena.flush_node_list(Some(b1));
+        assert_eq!(cloned_arena.live_count(), 0);
+
+        vm.assign_box_reg(0, None, false);
+        vm.assign_box_reg(1, None, false);
+        assert_eq!(vm.nodes.live_count(), 0);
+    }
+
+    #[test]
+    fn cow_shipout_copied_links_and_leaders_match_deep_copy() {
+        let run_doc = |deep_only: bool| -> Vec<u8> {
+            let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+            vm.assign_int_par(PDF_OUTPUT_CODE, 1, true);
+            vm.assign_int_par(crate::PDF_COMPRESS_LEVEL_CODE, 0, true);
+            vm.assign_int_par(crate::PDF_OBJCOMPRESSLEVEL_CODE, 0, true);
+            let obj = vm.state.pdf_objects.reserve(crate::pdf::PdfObjectKind::Other);
+            let start = vm.nodes.alloc(Node::Whatsit(Whatsit::Pdf(
+                PdfWhatsit::StartLink {
+                    object: obj,
+                    width: 20 * 65536,
+                    height: 10 * 65536,
+                    depth: 0,
+                    geometry: crate::pdf::link::PdfMarkGeometry::dimensions(
+                        20 * 65536,
+                        10 * 65536,
+                        0,
+                    ),
+                    attr: None,
+                    action: crate::pdf::link::PdfAction {
+                        file: None,
+                        new_window: 0,
+                        kind: crate::pdf::link::PdfActionKind::User {
+                            tokens: TokenList::new(
+                                b"/Subtype /Link /A << /S /URI /URI (https://example.test) >>"
+                                    .iter()
+                                    .map(|&b| Token::other(b))
+                                    .collect(),
+                            ),
+                        },
+                    },
+                },
+            )));
+            let rule = vm.nodes.alloc(Node::Rule {
+                width: 20 * 65536,
+                height: 10 * 65536,
+                depth: 0,
+            });
+            let end = vm
+                .nodes
+                .alloc(Node::Whatsit(Whatsit::Pdf(PdfWhatsit::EndLink)));
+            vm.nodes.set_link(start, Some(rule));
+            vm.nodes.set_link(rule, Some(end));
+            let base_box = vm.hpack(Some(start), 0, PackMode::Additional);
+
+            let copy_box = |vm: &mut Vm, b: NodeId| -> NodeId {
+                if deep_only {
+                    vm.nodes.copy_node_list(Some(b)).unwrap()
+                } else {
+                    vm.nodes.copy_node_list_shared(Some(b)).unwrap()
+                }
+            };
+
+            // Page 1: ship a copy of `base_box` alone.
+            let p1 = copy_box(&mut vm, base_box);
+            vm.ship_out_box(p1, crate::pdf::ShipoutSource::Explicit);
+
+            // Page 2: ship TWO copies of `base_box` side by side PLUS a leader
+            // repeating a third copy twice on the same page.
+            let c_left = copy_box(&mut vm, base_box);
+            let c_right = copy_box(&mut vm, base_box);
+            let c_leader = copy_box(&mut vm, base_box);
+            let leader_glue = vm.nodes.alloc(Node::Glue {
+                spec: crate::eqtb::GlueSpec {
+                    width: 45 * 65536,
+                    ..crate::eqtb::GlueSpec::default()
+                },
+                subtype: A_LEADERS,
+                leader: Some(c_leader),
+            });
+            vm.nodes.set_link(c_left, Some(c_right));
+            vm.nodes.set_link(c_right, Some(leader_glue));
+            let p2 = vm.hpack(Some(c_left), 0, PackMode::Additional);
+            vm.ship_out_box(p2, crate::pdf::ShipoutSource::Explicit);
+
+            // Page 3: ship the original `base_box` itself.
+            vm.ship_out_box(base_box, crate::pdf::ShipoutSource::Explicit);
+
+            assert_eq!(vm.nodes.live_count(), 0);
+            assert_eq!(vm.nodes.shared_refs, 0);
+            let doc = vm.pdf_doc.take().expect("pdf_doc");
+            let metadata = crate::pdf::meta::PdfMetaRender {
+                info_custom: None,
+                omit_info: true,
+                omit_date: true,
+                suppress_ptex: 0,
+                ptex_underscore: false,
+                creation_date: String::new(),
+                catalog_toks: None,
+                names_toks: None,
+                openaction: None,
+                outline: None,
+                trailer_toks: None,
+                trailer_id: None,
+            };
+            let map = vm.state.pdf.glyph_to_unicode.clone();
+            doc.finish(
+                &mut vm.state.pdf_objects,
+                false,
+                &map,
+                None,
+                metadata,
+                &mut vm.pdf_font_cache,
+                &vm.pdf_font_attrs,
+                false,
+            )
+            .expect("finish pdf")
+            .bytes
+        };
+
+        let expected = run_doc(true);
+        let actual = run_doc(false);
+        assert!(
+            !expected.is_empty(),
+            "expected non-empty PDF bytes with link annotations"
+        );
+        assert_eq!(
+            actual, expected,
+            "CoW shared shipout of copied links + leader replicas must match deep-copy PDF byte-for-byte"
+        );
+    }
+
+    #[test]
+    fn cow_detach_on_insert_box_append_and_rebox_preserves_original() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        // Test `\setbox0=\vbox{\hbox{r1}}\setbox1=\copy0` followed by
+        // mutating `box 1` via `detach_box_list` + linking an extra item.
+        let r1 = vm.nodes.alloc(Node::Rule {
+            width: 10 * 65536,
+            height: 8 * 65536,
+            depth: 0,
+        });
+        let h1 = vm.hpack(Some(r1), 0, PackMode::Additional);
+        let orig = vm.vpack(Some(h1), 0, PackMode::Additional, MAX_DIMEN);
+        let copy = vm.nodes.copy_node_list_shared(Some(orig)).unwrap();
+        assert_eq!(vm.nodes.shared_refs, 1);
+
+        // Detaching `copy` yields a fresh top-level spine (`h1'` != `h1`)
+        // while keeping `r1` shared inside `h1` and `h1'`.
+        let copy_head = vm.nodes.detach_box_list(copy).expect("detached head");
+        assert_ne!(copy_head, h1);
+        assert!(vm.nodes.is_shared_head(r1));
+
+        // Append a second rule to `copy`'s detached spine.
+        let r2 = vm.nodes.alloc(Node::Rule {
+            width: 5 * 65536,
+            height: 5 * 65536,
+            depth: 0,
+        });
+        vm.nodes.set_link(copy_head, Some(r2));
+        // Original box must still have a single-node list (`link(h1) == None`).
+        assert_eq!(vm.nodes.link(h1), None);
+
+        vm.nodes.flush_node_list(Some(orig));
+        vm.nodes.flush_node_list(Some(copy));
+        assert_eq!(vm.nodes.live_count(), 0);
+        assert_eq!(vm.nodes.shared_refs, 0);
+    }
+
+    #[test]
+    fn cow_clean_box_found_detaches_trailing_kern_without_mutating_original() {
+        // Reproduces `\setbox0=\hbox{X\kern20pt}` followed by `$\overline{\copy0}$`:
+        // `clean_box_found` drops the trailing kern after a lone character on
+        // the copied box and must detach first so `\box0` retains its kern.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.nodes.set_cow_box_sharing(true);
+        let ch = vm.nodes.alloc(Node::Char {
+            font: FontId(1),
+            character: b'X',
+        });
+        let kern = vm.nodes.alloc(Node::Kern {
+            width: 20 * 65536,
+            subtype: EXPLICIT,
+        });
+        vm.nodes.set_link(ch, Some(kern));
+        let orig = vm.nodes.alloc(Node::HList(BoxNode {
+            width: 30 * 65536,
+            height: 10 * 65536,
+            depth: 0,
+            list: Some(ch),
+            ..BoxNode::empty(0)
+        }));
+        vm.assign_box_reg(0, Some(orig), false);
+
+        let copy = vm.nodes.copy_node_list_for_tex(Some(orig)).unwrap();
+        assert_eq!(vm.nodes.shared_refs, 1);
+        let noad = vm.nodes.alloc(Node::Noad(NoadNode {
+            kind: OVER_NOAD,
+            nucleus: MathField::SubBox(copy),
+            ..NoadNode::new(OVER_NOAD)
+        }));
+        let out = vm.mlist_to_hlist(Some(noad), 0, false);
+        vm.nodes.flush_node_list(out);
+
+        // Original box 0 must still have `Char('X') -> Kern(20pt) -> None`
+        // with both nodes live.
+        let orig_list = match vm.nodes.get(orig) {
+            Some(Node::HList(b)) => b.list.expect("orig list"),
+            _ => panic!("expected HList"),
+        };
+        assert_eq!(orig_list, ch);
+        assert!(matches!(
+            vm.nodes.get(orig_list),
+            Some(Node::Char { character: b'X', .. })
+        ));
+        let tail = vm
+            .nodes
+            .link(orig_list)
+            .expect("trailing kern must survive in original box");
+        assert!(matches!(
+            vm.nodes.get(tail),
+            Some(Node::Kern { width, .. }) if *width == 20 * 65536
+        ));
+        vm.assign_box_reg(0, None, false);
+        assert_eq!(vm.nodes.live_count(), 0);
+        assert_eq!(vm.nodes.shared_refs, 0);
+    }
+
+    #[test]
+    fn cow_nested_dag_vsplit_unbox_and_flush_with_freed_slots() {
+        // Exercises nested multi-level CoW `\copy`, freed-slot reuse, `\vsplit`,
+        // and flushing all registers in mixed order without leaking nodes.
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        assert!(!vm.nodes.cow_box_sharing(), "default Vm must deep-copy");
+        vm.nodes.set_cow_box_sharing(true);
+
+        let a = vm.nodes.alloc(Node::Char {
+            font: FontId(1),
+            character: b'A',
+        });
+        let k = vm.nodes.alloc(Node::Kern {
+            width: 4 * 65536,
+            subtype: EXPLICIT,
+        });
+        let b = vm.nodes.alloc(Node::Char {
+            font: FontId(1),
+            character: b'B',
+        });
+        vm.nodes.set_link(a, Some(k));
+        vm.nodes.set_link(k, Some(b));
+        let b0 = vm.nodes.alloc(Node::HList(BoxNode {
+            width: 20 * 65536,
+            height: 10 * 65536,
+            depth: 0,
+            list: Some(a),
+            ..BoxNode::empty(0)
+        }));
+        let c0a = vm.nodes.copy_node_list_for_tex(Some(b0)).unwrap();
+        let c0b = vm.nodes.copy_node_list_for_tex(Some(b0)).unwrap();
+        vm.nodes.set_link(c0a, Some(c0b));
+        let b1 = vm.hpack(Some(c0a), 0, PackMode::Additional);
+        let c1a = vm.nodes.copy_node_list_for_tex(Some(b1)).unwrap();
+        let c1b = vm.nodes.copy_node_list_for_tex(Some(b1)).unwrap();
+        vm.nodes.set_link(c1a, Some(c1b));
+        let b2 = vm.vpack(Some(c1a), 0, PackMode::Additional, MAX_DIMEN);
+        let b3 = vm.nodes.copy_node_list_for_tex(Some(b2)).unwrap();
+        let c3 = vm.nodes.copy_node_list_for_tex(Some(b3)).unwrap();
+        let c2 = vm.nodes.copy_node_list_for_tex(Some(b2)).unwrap();
+        vm.nodes.set_link(c3, Some(c2));
+        let b4 = vm.vpack(Some(c3), 0, PackMode::Additional, MAX_DIMEN);
+        let b5 = vm.nodes.copy_node_list_for_tex(Some(b4)).unwrap();
+
+        // Create freed slots before splitting to exercise free-list reuse.
+        let garbage = vm.nodes.alloc(Node::Rule {
+            width: 1,
+            height: 1,
+            depth: 0,
+        });
+        let b6 = vm.hpack(Some(garbage), 0, PackMode::Additional);
+        vm.nodes.flush_node_list(Some(b6));
+
+        vm.assign_box_reg(0, Some(b0), false);
+        vm.assign_box_reg(1, Some(b1), false);
+        vm.assign_box_reg(2, Some(b2), false);
+        vm.assign_box_reg(3, Some(b3), false);
+        vm.assign_box_reg(4, Some(b4), false);
+        vm.assign_box_reg(5, Some(b5), false);
+        assert!(vm.nodes.shared_refs >= 6);
+
+        let split = vm.vsplit(5, 5 * 65536).expect("vsplit nested CoW box");
+        vm.nodes.flush_node_list(Some(split));
+        for reg in [5, 3, 1, 4, 2, 0] {
+            vm.assign_box_reg(reg, None, false);
+        }
+        assert_eq!(vm.nodes.live_count(), 0);
+        assert_eq!(vm.nodes.shared_refs, 0);
+    }
+
+    #[test]
+    fn default_vm_deep_copies_without_cow_sharing() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        assert!(!vm.nodes.cow_box_sharing());
+        let ch = vm.nodes.alloc(Node::Char {
+            font: FontId(1),
+            character: b'X',
+        });
+        let b0 = vm.nodes.alloc(Node::HList(BoxNode {
+            width: 100,
+            height: 50,
+            depth: 0,
+            list: Some(ch),
+            ..BoxNode::empty(0)
+        }));
+        let b1 = vm.nodes.copy_node_list_for_tex(Some(b0)).unwrap();
+        assert_eq!(vm.nodes.shared_refs, 0);
+        assert!(vm.nodes.rc.is_empty());
+        let l0 = match vm.nodes.get(b0) {
+            Some(Node::HList(b)) => b.list.unwrap(),
+            _ => panic!("expected HList"),
+        };
+        let l1 = match vm.nodes.get(b1) {
+            Some(Node::HList(b)) => b.list.unwrap(),
+            _ => panic!("expected HList"),
+        };
+        assert_ne!(l0, l1);
+        if let Some(Node::Char { character, .. }) = vm.nodes.get_mut(l1) {
+            *character = b'Z';
+        }
+        assert!(matches!(
+            vm.nodes.get(l0),
+            Some(Node::Char { character: b'X', .. })
+        ));
+        vm.nodes.flush_node_list(Some(b0));
+        vm.nodes.flush_node_list(Some(b1));
+        assert_eq!(vm.nodes.live_count(), 0);
     }
 }
