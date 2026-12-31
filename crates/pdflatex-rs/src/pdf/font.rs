@@ -4412,6 +4412,20 @@ pub enum UniRendered {
     Hex(Vec<u8>),
 }
 
+enum UniRenderedRef<'a> {
+    Numeric(u32),
+    Hex(Cow<'a, [u8]>),
+}
+
+impl UniRenderedRef<'_> {
+    fn into_owned(self) -> UniRendered {
+        match self {
+            UniRenderedRef::Numeric(code) => UniRendered::Numeric(code),
+            UniRenderedRef::Hex(digits) => UniRendered::Hex(digits.into_owned()),
+        }
+    }
+}
+
 /// Resolve one encoding glyph name exactly like `set_glyph_unicode`.
 pub fn glyph_unicode(
     name: Option<&[u8]>,
@@ -4419,16 +4433,15 @@ pub fn glyph_unicode(
     map: &crate::tounicode::GlyphToUnicode,
 ) -> Option<UniRendered> {
     let name = name?;
-    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
-    let prefix_len = qualified.len();
-    glyph_unicode_with_prefix(name, map, Some((&mut qualified, prefix_len)))
+    let mut overrides = map.tfm_overrides(tfm_name);
+    glyph_unicode_with_overrides(name, map, &mut overrides).map(UniRenderedRef::into_owned)
 }
 
-fn glyph_unicode_with_prefix(
-    name: &[u8],
-    map: &crate::tounicode::GlyphToUnicode,
-    mut qualified: Option<(&mut Vec<u8>, usize)>,
-) -> Option<UniRendered> {
+fn glyph_unicode_with_overrides<'a>(
+    name: &'a [u8],
+    map: &'a crate::tounicode::GlyphToUnicode,
+    overrides: &mut crate::tounicode::TfmOverrideLookup<'a>,
+) -> Option<UniRenderedRef<'a>> {
     if name == b".notdef" {
         return None;
     }
@@ -4444,25 +4457,20 @@ fn glyph_unicode_with_prefix(
     if name.contains(&b'_') {
         let mut hex = Vec::new();
         for component in name.split(|&b| b == b'_') {
-            let key = qualified.as_mut().map(|(key, len)| (&mut **key, *len));
-            match glyph_unicode_with_prefix(component, map, key) {
-                Some(UniRendered::Numeric(code)) => hex.extend_from_slice(utf16be(code).as_bytes()),
-                Some(UniRendered::Hex(digits)) => hex.extend(digits),
+            match glyph_unicode_with_overrides(component, map, overrides) {
+                Some(UniRenderedRef::Numeric(code)) => push_utf16be(&mut hex, code),
+                Some(UniRenderedRef::Hex(digits)) => hex.extend_from_slice(&digits),
                 None => {}
             }
         }
-        return Some(UniRendered::Hex(hex));
+        return Some(UniRenderedRef::Hex(Cow::Owned(hex)));
     }
 
-    if let Some((key, prefix_len)) = qualified {
-        key.truncate(prefix_len);
-        key.extend_from_slice(name);
-        if let Some(value) = map.get(key) {
-            return mapped_value(value);
-        }
+    if let Some(value) = overrides.get(name) {
+        return mapped_value_ref(value);
     }
     if let Some(value) = map.get(name) {
-        return mapped_value(value);
+        return mapped_value_ref(value);
     }
 
     if let Some(rest) = name.strip_prefix(b"uni") {
@@ -4485,9 +4493,9 @@ fn glyph_unicode_with_prefix(
             }
             if ok {
                 if rest.len() == 4 {
-                    return Some(UniRendered::Numeric(last));
+                    return Some(UniRenderedRef::Numeric(last));
                 }
-                return Some(UniRendered::Hex(rest.to_vec()));
+                return Some(UniRenderedRef::Hex(Cow::Borrowed(rest)));
             }
         }
         return None;
@@ -4496,7 +4504,7 @@ fn glyph_unicode_with_prefix(
         if (4..=6).contains(&rest.len()) {
             if let Some(code) = parse_hex(rest) {
                 if (0..=0xD7FF).contains(&code) || (0xE000..=0x10FFFF).contains(&code) {
-                    return Some(UniRendered::Numeric(code));
+                    return Some(UniRenderedRef::Numeric(code));
                 }
             }
         }
@@ -4504,11 +4512,11 @@ fn glyph_unicode_with_prefix(
     None
 }
 
-fn mapped_value(value: &crate::tounicode::GlyphUnicodeValue) -> Option<UniRendered> {
+fn mapped_value_ref(value: &crate::tounicode::GlyphUnicodeValue) -> Option<UniRenderedRef<'_>> {
     use crate::tounicode::GlyphUnicodeValue;
     match value {
-        GlyphUnicodeValue::Numeric(code) => Some(UniRendered::Numeric(*code)),
-        GlyphUnicodeValue::RawHex(digits) => Some(UniRendered::Hex(digits.clone())),
+        GlyphUnicodeValue::Numeric(code) => Some(UniRenderedRef::Numeric(*code)),
+        GlyphUnicodeValue::RawHex(digits) => Some(UniRenderedRef::Hex(Cow::Borrowed(digits))),
         // A present but unusable entry still blocks every fallback.
         GlyphUnicodeValue::Undefined => None,
     }
@@ -4528,16 +4536,77 @@ fn parse_hex(bytes: &[u8]) -> Option<u32> {
     Some(value)
 }
 
-/// `utf16be_str` (`tounicode.c:171`).
-pub fn utf16be(code: u32) -> String {
+const UPPER_HEX: &[u8; 16] = b"0123456789ABCDEF";
+
+#[inline]
+fn push_hex2(out: &mut Vec<u8>, byte: u8) {
+    out.extend_from_slice(&[
+        UPPER_HEX[(byte >> 4) as usize],
+        UPPER_HEX[(byte & 0x0f) as usize],
+    ]);
+}
+
+#[inline]
+fn push_hex4(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&[
+        UPPER_HEX[((value >> 12) & 0x0f) as usize],
+        UPPER_HEX[((value >> 8) & 0x0f) as usize],
+        UPPER_HEX[((value >> 4) & 0x0f) as usize],
+        UPPER_HEX[(value & 0x0f) as usize],
+    ]);
+}
+
+#[inline]
+fn push_utf16be(out: &mut Vec<u8>, code: u32) {
     if code <= 0xFFFF {
-        format!("{code:04X}")
+        push_hex4(out, code);
     } else {
         let v = code - 0x10000;
         let high = v / 0x400 + 0xD800;
         let low = v % 0x400 + 0xDC00;
-        format!("{high:04X}{low:04X}")
+        if high <= 0xFFFF {
+            push_hex4(out, high);
+        } else {
+            use std::io::Write;
+            write!(out, "{high:04X}").expect("write hex to memory");
+        }
+        push_hex4(out, low);
     }
+}
+
+#[inline]
+fn push_lossy_utf8(out: &mut Vec<u8>, bytes: &[u8]) {
+    if bytes.is_ascii() {
+        out.extend_from_slice(bytes);
+    } else {
+        out.extend_from_slice(String::from_utf8_lossy(bytes).as_bytes());
+    }
+}
+
+#[inline]
+fn push_small_usize(out: &mut Vec<u8>, mut value: usize) {
+    if value < 10 {
+        out.push(b'0' + value as u8);
+        return;
+    }
+    let mut digits = [0u8; 20];
+    let mut n = 0usize;
+    while value > 0 {
+        digits[n] = b'0' + (value % 10) as u8;
+        value /= 10;
+        n += 1;
+    }
+    for &d in digits[..n].iter().rev() {
+        out.push(d);
+    }
+}
+
+/// `utf16be_str` (`tounicode.c:171`).
+pub fn utf16be(code: u32) -> String {
+    let mut out = Vec::with_capacity(8);
+    push_utf16be(&mut out, code);
+    // SAFETY: `push_utf16be` emits only ASCII uppercase hex digits.
+    unsafe { String::from_utf8_unchecked(out) }
 }
 
 /// CMap stream bytes.  The encoding-file token is printed as its exact map
@@ -4585,38 +4654,30 @@ pub fn write_tounicode(
     enc_file: Option<&[u8]>,
     map: &crate::tounicode::GlyphToUnicode,
 ) -> CMapStream {
-    let mut name = tfm_name.as_bytes().to_vec();
+    let enc_suffix: &[u8] = match enc_file {
+        Some(enc) => enc.strip_suffix(b".enc").unwrap_or(enc),
+        None => b"builtin",
+    };
+    let mut name = Vec::with_capacity(tfm_name.len() + 1 + enc_suffix.len());
+    name.extend_from_slice(tfm_name.as_bytes());
     name.push(b'-');
-    match enc_file {
-        Some(enc) => {
-            let stripped = enc.strip_suffix(b".enc").unwrap_or(enc);
-            name.extend_from_slice(stripped);
-        }
-        None => name.extend_from_slice(b"builtin"),
-    }
+    name.extend_from_slice(enc_suffix);
 
     // `gtab[257]` in tounicode.c: the extra slot is the UNI_UNDEF sentinel
     // that bounds the lookahead at slot 255.
-    let mut gtab: [Option<UniRendered>; 257] = std::array::from_fn(|_| None);
-    let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
-    let prefix_len = qualified.len();
-    let has_overrides = map.has_prefix(&qualified);
+    let mut gtab: [Option<UniRenderedRef<'_>>; 257] = std::array::from_fn(|_| None);
+    let mut overrides = map.tfm_overrides(tfm_name);
     for (entry, glyph) in gtab.iter_mut().zip(encoding) {
         if let Some(glyph) = glyph {
-            let key = if has_overrides {
-                Some((&mut qualified, prefix_len))
-            } else {
-                None
-            };
-            *entry = glyph_unicode_with_prefix(glyph, map, key);
+            *entry = glyph_unicode_with_overrides(glyph, map, &mut overrides);
         }
     }
 
     // range_size[i]: 0 = no entry, 1 = bfchar, >1 = bfrange run.
-    let mut range_size = [0usize; 257];
+    let mut range_size = [0u16; 257];
     let mut i = 0;
     while i < 256 {
-        if let Some(UniRendered::Hex(_)) = gtab[i] {
+        if let Some(UniRenderedRef::Hex(_)) = gtab[i] {
             range_size[i] = 1;
             i += 1;
         } else if gtab[i].is_none() {
@@ -4629,10 +4690,10 @@ pub fn write_tounicode(
             // initial one.  gtab[256] is UNI_UNDEF, so the lookahead fails
             // there naturally.
             while i < 256 {
-                let Some(UniRendered::Numeric(current)) = gtab[i] else {
+                let Some(UniRenderedRef::Numeric(current)) = gtab[i] else {
                     unreachable!()
                 };
-                let Some(UniRendered::Numeric(next)) = gtab[i + 1] else {
+                let Some(UniRenderedRef::Numeric(next)) = gtab[i + 1] else {
                     break;
                 };
                 if current.checked_add(1) != Some(next) || !last_byte_valid(j, i, current) {
@@ -4641,7 +4702,7 @@ pub fn write_tounicode(
                 i += 1;
             }
             i += 1;
-            range_size[j] = i - j;
+            range_size[j] = (i - j) as u16;
         }
     }
 
@@ -4657,58 +4718,69 @@ pub fn write_tounicode(
             0 => i += 1,
             n => {
                 bfrange_count += 1;
-                i += n;
+                i += n as usize;
             }
         }
     }
 
-    use std::io::Write;
-
     let mut out = Vec::with_capacity(512 + 20 * (bfrange_count + bfchar_count));
-    macro_rules! out_push {
-        ($($arg:tt)*) => {
-            write!(&mut out, $($arg)*).expect("write CMap to memory")
-        };
-    }
-    out_push!("%!PS-Adobe-3.0 Resource-CMap\n");
-    out_push!("%%DocumentNeededResources: ProcSet (CIDInit)\n");
-    out_push!("%%IncludeResource: ProcSet (CIDInit)\n");
-    out.extend_from_slice(b"%%BeginResource: CMap (TeX-");
+    out.extend_from_slice(
+        b"%!PS-Adobe-3.0 Resource-CMap\n\
+          %%DocumentNeededResources: ProcSet (CIDInit)\n\
+          %%IncludeResource: ProcSet (CIDInit)\n\
+          %%BeginResource: CMap (TeX-",
+    );
     out.extend_from_slice(&name);
     out.extend_from_slice(b"-0)\n%%Title: (TeX-");
     out.extend_from_slice(&name);
     out.extend_from_slice(b"-0 TeX ");
     out.extend_from_slice(&name);
-    out.extend_from_slice(b" 0)\n");
-    out_push!("%%Version: 1.000\n");
-    out_push!("%%EndComments\n");
-    out_push!("/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n");
-    out_push!("/CIDSystemInfo\n<< /Registry (TeX)\n");
-    out.extend_from_slice(b"/Ordering (");
+    out.extend_from_slice(
+        b" 0)\n\
+          %%Version: 1.000\n\
+          %%EndComments\n\
+          /CIDInit /ProcSet findresource begin\n\
+          12 dict begin\n\
+          begincmap\n\
+          /CIDSystemInfo\n\
+          << /Registry (TeX)\n\
+          /Ordering (",
+    );
     out.extend_from_slice(&name);
-    out.extend_from_slice(b")\n/Supplement 0\n>> def\n");
-    out.extend_from_slice(b"/CMapName /TeX-");
+    out.extend_from_slice(b")\n/Supplement 0\n>> def\n/CMapName /TeX-");
     out.extend_from_slice(&name);
-    out.extend_from_slice(b"-0 def\n/CMapType 2 def\n");
-    out_push!("1 begincodespacerange\n<00> <FF>\nendcodespacerange\n");
+    out.extend_from_slice(
+        b"-0 def\n\
+          /CMapType 2 def\n\
+          1 begincodespacerange\n\
+          <00> <FF>\n\
+          endcodespacerange\n",
+    );
 
     let mut i = 0;
     loop {
         let sub = bfrange_count.min(100);
         bfrange_count -= sub;
-        out_push!("{sub} beginbfrange\n");
+        push_small_usize(&mut out, sub);
+        out.extend_from_slice(b" beginbfrange\n");
         for _ in 0..sub {
             while range_size[i] <= 1 && i < 256 {
                 i += 1;
             }
-            let n = range_size[i];
-            let Some(UniRendered::Numeric(code)) = gtab[i] else {
+            let n = range_size[i] as usize;
+            let Some(UniRenderedRef::Numeric(code)) = gtab[i] else {
                 unreachable!()
             };
-            out_push!("<{:02X}> <{:02X}> <{}>\n", i, i + n - 1, utf16be(code));
+            out.push(b'<');
+            push_hex2(&mut out, i as u8);
+            out.extend_from_slice(b"> <");
+            push_hex2(&mut out, (i + n - 1) as u8);
+            out.extend_from_slice(b"> <");
+            push_utf16be(&mut out, code);
+            out.extend_from_slice(b">\n");
             i += n;
         }
-        out_push!("endbfrange\n");
+        out.extend_from_slice(b"endbfrange\n");
         if bfrange_count == 0 {
             break;
         }
@@ -4717,35 +4789,42 @@ pub fn write_tounicode(
     loop {
         let sub = bfchar_count.min(100);
         bfchar_count -= sub;
-        out_push!("{sub} beginbfchar\n");
+        push_small_usize(&mut out, sub);
+        out.extend_from_slice(b" beginbfchar\n");
         for _ in 0..sub {
             while i < 256 {
                 if range_size[i] > 1 {
-                    i += range_size[i];
+                    i += range_size[i] as usize;
                 } else if range_size[i] == 0 {
                     i += 1;
                 } else {
                     break;
                 }
             }
+            out.push(b'<');
+            push_hex2(&mut out, i as u8);
+            out.extend_from_slice(b"> <");
             match &gtab[i] {
-                Some(UniRendered::Hex(digits)) => {
-                    out_push!("<{i:02X}> <{}>\n", String::from_utf8_lossy(digits));
-                }
-                Some(UniRendered::Numeric(code)) => {
-                    out_push!("<{i:02X}> <{}>\n", utf16be(*code));
-                }
+                Some(UniRenderedRef::Hex(digits)) => push_lossy_utf8(&mut out, digits),
+                Some(UniRenderedRef::Numeric(code)) => push_utf16be(&mut out, *code),
                 None => unreachable!(),
             }
+            out.extend_from_slice(b">\n");
             i += 1;
         }
-        out_push!("endbfchar\n");
+        out.extend_from_slice(b"endbfchar\n");
         if bfchar_count == 0 {
             break;
         }
     }
-    out_push!("endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n");
-    out_push!("%%EndResource\n%%EOF\n");
+    out.extend_from_slice(
+        b"endcmap\n\
+          CMapName currentdict /CMap defineresource pop\n\
+          end\n\
+          end\n\
+          %%EndResource\n\
+          %%EOF\n",
+    );
     CMapStream(out)
 }
 
@@ -5688,5 +5767,394 @@ def\n";
         assert_eq!(drained.len(), 2);
         assert_eq!(queue.len(), 0);
         assert_eq!(queue.used_bytes(), 0);
+    }
+
+    #[test]
+    fn write_tounicode_differential_preserves_exact_bytes_and_edge_cases() {
+        use crate::tounicode::{GlyphToUnicode, GlyphUnicodeValue};
+        use std::collections::BTreeMap;
+        use std::io::Write;
+
+        fn ref_utf16be(code: u32) -> String {
+            if code <= 0xFFFF {
+                format!("{code:04X}")
+            } else {
+                let v = code - 0x10000;
+                let high = v / 0x400 + 0xD800;
+                let low = v % 0x400 + 0xDC00;
+                format!("{high:04X}{low:04X}")
+            }
+        }
+
+        fn ref_resolve(
+            name: &[u8],
+            tfm_name: &str,
+            map: &BTreeMap<Vec<u8>, GlyphUnicodeValue>,
+        ) -> Option<UniRendered> {
+            if name == b".notdef" {
+                return None;
+            }
+            let name = match name.iter().position(|&b| b == b'.') {
+                Some(p) => &name[..p],
+                None => name,
+            };
+            if name.is_empty() {
+                return None;
+            }
+            if name.contains(&b'_') {
+                let mut hex = Vec::new();
+                for component in name.split(|&b| b == b'_') {
+                    match ref_resolve(component, tfm_name, map) {
+                        Some(UniRendered::Numeric(code)) => {
+                            hex.extend_from_slice(ref_utf16be(code).as_bytes());
+                        }
+                        Some(UniRendered::Hex(digits)) => hex.extend(digits),
+                        None => {}
+                    }
+                }
+                return Some(UniRendered::Hex(hex));
+            }
+            let mut qualified = format!("tfm:{tfm_name}/").into_bytes();
+            qualified.extend_from_slice(name);
+            let mv = |v: &GlyphUnicodeValue| match v {
+                GlyphUnicodeValue::Numeric(c) => Some(UniRendered::Numeric(*c)),
+                GlyphUnicodeValue::RawHex(d) => Some(UniRendered::Hex(d.clone())),
+                GlyphUnicodeValue::Undefined => None,
+            };
+            if let Some(v) = map.get(&qualified) {
+                return mv(v);
+            }
+            if let Some(v) = map.get(name) {
+                return mv(v);
+            }
+            if let Some(rest) = name.strip_prefix(b"uni") {
+                if !rest.is_empty() && rest.len() % 4 == 0 {
+                    let mut ok = true;
+                    let mut last = 0u32;
+                    for chunk in rest.chunks(4) {
+                        match parse_hex(chunk) {
+                            Some(code)
+                                if (0..=0xD7FF).contains(&code)
+                                    || (0xE000..=0xFFFF).contains(&code) =>
+                            {
+                                last = code;
+                            }
+                            _ => {
+                                ok = false;
+                                break;
+                            }
+                        }
+                    }
+                    if ok {
+                        return Some(if rest.len() == 4 {
+                            UniRendered::Numeric(last)
+                        } else {
+                            UniRendered::Hex(rest.to_vec())
+                        });
+                    }
+                }
+                return None;
+            }
+            if let Some(rest) = name.strip_prefix(b"u") {
+                if (4..=6).contains(&rest.len()) {
+                    if let Some(code) = parse_hex(rest) {
+                        if (0..=0xD7FF).contains(&code) || (0xE000..=0x10FFFF).contains(&code) {
+                            return Some(UniRendered::Numeric(code));
+                        }
+                    }
+                }
+            }
+            None
+        }
+
+        fn ref_write_tounicode(
+            encoding: &[Option<Vec<u8>>; 256],
+            tfm_name: &str,
+            enc_file: Option<&[u8]>,
+            map: &BTreeMap<Vec<u8>, GlyphUnicodeValue>,
+        ) -> Vec<u8> {
+            let mut name = tfm_name.as_bytes().to_vec();
+            name.push(b'-');
+            match enc_file {
+                Some(enc) => name.extend_from_slice(enc.strip_suffix(b".enc").unwrap_or(enc)),
+                None => name.extend_from_slice(b"builtin"),
+            }
+            let mut gtab: [Option<UniRendered>; 257] = std::array::from_fn(|_| None);
+            for (entry, glyph) in gtab.iter_mut().zip(encoding) {
+                if let Some(glyph) = glyph {
+                    *entry = ref_resolve(glyph, tfm_name, map);
+                }
+            }
+            let mut range_size = [0usize; 257];
+            let mut i = 0;
+            while i < 256 {
+                if let Some(UniRendered::Hex(_)) = gtab[i] {
+                    range_size[i] = 1;
+                    i += 1;
+                } else if gtab[i].is_none() {
+                    range_size[i] = 0;
+                    i += 1;
+                } else {
+                    let j = i;
+                    while i < 256 {
+                        let Some(UniRendered::Numeric(current)) = gtab[i] else {
+                            unreachable!()
+                        };
+                        let Some(UniRendered::Numeric(next)) = gtab[i + 1] else {
+                            break;
+                        };
+                        if current.checked_add(1) != Some(next) || !last_byte_valid(j, i, current) {
+                            break;
+                        }
+                        i += 1;
+                    }
+                    i += 1;
+                    range_size[j] = i - j;
+                }
+            }
+            let (mut bfrange_count, mut bfchar_count) = (0usize, 0usize);
+            i = 0;
+            while i < 256 {
+                match range_size[i] {
+                    1 => {
+                        bfchar_count += 1;
+                        i += 1;
+                    }
+                    0 => i += 1,
+                    n => {
+                        bfrange_count += 1;
+                        i += n;
+                    }
+                }
+            }
+            let mut out = Vec::new();
+            write!(&mut out, "%!PS-Adobe-3.0 Resource-CMap\n").unwrap();
+            write!(&mut out, "%%DocumentNeededResources: ProcSet (CIDInit)\n").unwrap();
+            write!(&mut out, "%%IncludeResource: ProcSet (CIDInit)\n").unwrap();
+            out.extend_from_slice(b"%%BeginResource: CMap (TeX-");
+            out.extend_from_slice(&name);
+            out.extend_from_slice(b"-0)\n%%Title: (TeX-");
+            out.extend_from_slice(&name);
+            out.extend_from_slice(b"-0 TeX ");
+            out.extend_from_slice(&name);
+            out.extend_from_slice(b" 0)\n");
+            write!(&mut out, "%%Version: 1.000\n").unwrap();
+            write!(&mut out, "%%EndComments\n").unwrap();
+            write!(
+                &mut out,
+                "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n"
+            )
+            .unwrap();
+            write!(&mut out, "/CIDSystemInfo\n<< /Registry (TeX)\n").unwrap();
+            out.extend_from_slice(b"/Ordering (");
+            out.extend_from_slice(&name);
+            out.extend_from_slice(b")\n/Supplement 0\n>> def\n");
+            out.extend_from_slice(b"/CMapName /TeX-");
+            out.extend_from_slice(&name);
+            out.extend_from_slice(b"-0 def\n/CMapType 2 def\n");
+            write!(
+                &mut out,
+                "1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+            )
+            .unwrap();
+            i = 0;
+            loop {
+                let sub = bfrange_count.min(100);
+                bfrange_count -= sub;
+                write!(&mut out, "{sub} beginbfrange\n").unwrap();
+                for _ in 0..sub {
+                    while range_size[i] <= 1 && i < 256 {
+                        i += 1;
+                    }
+                    let n = range_size[i];
+                    let Some(UniRendered::Numeric(code)) = gtab[i] else {
+                        unreachable!()
+                    };
+                    write!(
+                        &mut out,
+                        "<{:02X}> <{:02X}> <{}>\n",
+                        i,
+                        i + n - 1,
+                        ref_utf16be(code)
+                    )
+                    .unwrap();
+                    i += n;
+                }
+                write!(&mut out, "endbfrange\n").unwrap();
+                if bfrange_count == 0 {
+                    break;
+                }
+            }
+            i = 0;
+            loop {
+                let sub = bfchar_count.min(100);
+                bfchar_count -= sub;
+                write!(&mut out, "{sub} beginbfchar\n").unwrap();
+                for _ in 0..sub {
+                    while i < 256 {
+                        if range_size[i] > 1 {
+                            i += range_size[i];
+                        } else if range_size[i] == 0 {
+                            i += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    match &gtab[i] {
+                        Some(UniRendered::Hex(digits)) => {
+                            write!(&mut out, "<{i:02X}> <{}>\n", String::from_utf8_lossy(digits))
+                                .unwrap();
+                        }
+                        Some(UniRendered::Numeric(code)) => {
+                            write!(&mut out, "<{i:02X}> <{}>\n", ref_utf16be(*code)).unwrap();
+                        }
+                        None => unreachable!(),
+                    }
+                    i += 1;
+                }
+                write!(&mut out, "endbfchar\n").unwrap();
+                if bfchar_count == 0 {
+                    break;
+                }
+            }
+            write!(
+                &mut out,
+                "endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"
+            )
+            .unwrap();
+            write!(&mut out, "%%EndResource\n%%EOF\n").unwrap();
+            out
+        }
+
+        // 1. Differential check on arbitrary utf16be u32 values including >= 0xA10000 and u32::MAX.
+        for code in [
+            0u32,
+            1,
+            0x0041,
+            0xD7FF,
+            0xD800,
+            0xDFFF,
+            0xE000,
+            0xFFFF,
+            0x10000,
+            0x1F600,
+            0x10FFFF,
+            0xA0FFFF,
+            0xA10000,
+            0xA10001,
+            0xA10400,
+            0x1000000,
+            u32::MAX - 1,
+            u32::MAX,
+        ] {
+            assert_eq!(utf16be(code), ref_utf16be(code), "utf16be({code:#X})");
+        }
+
+        // 2. Build a raw bincode-restored map containing invalid UTF-8 RawHex,
+        // arbitrary out-of-range Numeric (>= 0xA10000 and u32::MAX), Undefined
+        // blockers, and TFM overrides; test BOTH Owned and Packed storage.
+        let mut raw_entries: BTreeMap<Vec<u8>, GlyphUnicodeValue> = BTreeMap::new();
+        raw_entries.insert(b"A".to_vec(), GlyphUnicodeValue::Numeric(0x0041));
+        raw_entries.insert(b"B".to_vec(), GlyphUnicodeValue::Numeric(0x0042));
+        raw_entries.insert(b"C".to_vec(), GlyphUnicodeValue::Numeric(0x0043));
+        raw_entries.insert(b"badutf8".to_vec(), GlyphUnicodeValue::RawHex(vec![0xFF, b'0', 0x80, 0xFE, b'A']));
+        raw_entries.insert(b"part1".to_vec(), GlyphUnicodeValue::RawHex(vec![0xC3]));
+        raw_entries.insert(b"part2".to_vec(), GlyphUnicodeValue::RawHex(vec![0xA9]));
+        raw_entries.insert(b"emptyraw".to_vec(), GlyphUnicodeValue::RawHex(Vec::new()));
+        raw_entries.insert(b"high1".to_vec(), GlyphUnicodeValue::Numeric(0xA10000));
+        raw_entries.insert(b"high2".to_vec(), GlyphUnicodeValue::Numeric(0xA10001));
+        raw_entries.insert(b"maxminus1".to_vec(), GlyphUnicodeValue::Numeric(u32::MAX - 1));
+        raw_entries.insert(b"maxval".to_vec(), GlyphUnicodeValue::Numeric(u32::MAX));
+        raw_entries.insert(b"blocked".to_vec(), GlyphUnicodeValue::Undefined);
+        raw_entries.insert(b"uni0041".to_vec(), GlyphUnicodeValue::Undefined);
+        raw_entries.insert(b"tfm:edgefont/A".to_vec(), GlyphUnicodeValue::Numeric(0x1F600));
+        raw_entries.insert(b"tfm:edgefont/uni0042".to_vec(), GlyphUnicodeValue::Undefined);
+        raw_entries.insert(b"tfm:edgefont/badutf8".to_vec(), GlyphUnicodeValue::RawHex(vec![0x80, 0xFF]));
+        let long_tfm = "longtfm_".repeat(20);
+        raw_entries.insert(
+            format!("tfm:{long_tfm}/B").into_bytes(),
+            GlyphUnicodeValue::RawHex(b"00420043".to_vec()),
+        );
+        // Add > 120 distinct non-contiguous entries to exercise > 100 bfchar chunking.
+        for k in 0..130u32 {
+            raw_entries.insert(
+                format!("m{k}").into_bytes(),
+                GlyphUnicodeValue::Numeric(0x0100 + k * 2),
+            );
+        }
+
+        let wire = bincode::serialize(&raw_entries).expect("serialize raw btree");
+        let owned_map: GlyphToUnicode = bincode::deserialize(&wire).expect("deserialize owned");
+        let mut reader = crate::dump::SliceBincodeReader::new(&wire);
+        let packed_map = GlyphToUnicode::read_format(&mut reader).expect("read_format packed");
+
+        let mut encoding: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        let samples: &[&[u8]] = &[
+            b".notdef",
+            b".leadingdot",
+            b"A",
+            b"B.sc",
+            b"C.alt.2",
+            b"badutf8",
+            b"part1_part2",
+            b"badutf8_A",
+            b"emptyraw",
+            b"high1",
+            b"high2",
+            b"maxminus1",
+            b"maxval",
+            b"blocked",
+            b"uni0041",
+            b"uni0042",
+            b"uni00430044",
+            b"uniD800",
+            b"uni123",
+            b"uniZZZZ",
+            b"u0045",
+            b"u1F601",
+            b"u10FFFF",
+            b"u110000",
+            b"uD800",
+            b"u123",
+            b"u0000001",
+            b"unknown_unknown",
+            b"A_high1_maxval_badutf8",
+        ];
+        for (idx, &s) in samples.iter().enumerate() {
+            encoding[idx] = Some(s.to_vec());
+        }
+        for k in 0..130usize {
+            encoding[60 + k] = Some(format!("m{k}").into_bytes());
+        }
+        // Also test last-byte boundary run (0x00FE, 0x00FF, 0x0100) at slots 200..203.
+        encoding[200] = Some(b"uni00FE".to_vec());
+        encoding[201] = Some(b"uni00FF".to_vec());
+        encoding[202] = Some(b"uni0100".to_vec());
+
+        let empty_enc: [Option<Vec<u8>>; 256] = std::array::from_fn(|_| None);
+        for (tfm, enc_file, enc) in [
+            ("edgefont", Some(b"t1.enc".as_slice()), &encoding),
+            ("edgefont", Some(b"raw\xff\xfe.enc".as_slice()), &encoding),
+            ("edgefont", None, &encoding),
+            ("no_overrides", Some(b"plain".as_slice()), &encoding),
+            (long_tfm.as_str(), Some(b"long.enc".as_slice()), &encoding),
+            ("edgefont", None, &empty_enc),
+        ] {
+            let expected = ref_write_tounicode(enc, tfm, enc_file, &raw_entries);
+            let got_owned = write_tounicode(enc, tfm, enc_file, &owned_map);
+            let got_packed = write_tounicode(enc, tfm, enc_file, &packed_map);
+            assert_eq!(got_owned.as_bytes(), expected.as_slice(), "owned mismatch tfm={tfm}");
+            assert_eq!(got_packed.as_bytes(), expected.as_slice(), "packed mismatch tfm={tfm}");
+            for slot in enc.iter().flatten() {
+                assert_eq!(
+                    glyph_unicode(Some(slot), tfm, &owned_map),
+                    ref_resolve(slot, tfm, &raw_entries)
+                );
+                assert_eq!(
+                    glyph_unicode(Some(slot), tfm, &packed_map),
+                    ref_resolve(slot, tfm, &raw_entries)
+                );
+            }
+        }
     }
 }

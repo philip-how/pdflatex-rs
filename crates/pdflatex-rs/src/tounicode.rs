@@ -104,13 +104,68 @@ struct PackedGlyphEntry {
     value: GlyphUnicodeValue,
 }
 
+#[inline]
+fn fnv1a_32(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c_9dc5u32;
+    for &b in bytes {
+        hash ^= b as u32;
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
 #[derive(Clone, Debug)]
 struct PackedGlyphToUnicode {
     key_bytes: Vec<u8>,
     entries: Vec<PackedGlyphEntry>,
+    /// Open-addressed index into `entries` storing `idx + 1` (`0` = empty).
+    /// Empty when `entries` is empty or exceeds the bounded index cap, in which
+    /// case `get` falls back to binary search over `entries`.
+    hash_slots: Vec<u32>,
 }
 
 impl PackedGlyphToUnicode {
+    // Slots are never deleted. A key skipped during construction will always
+    // see a full probe range on lookup and fall through to the sorted table.
+    const MAX_PROBES: usize = 32;
+
+    fn new(key_bytes: Vec<u8>, entries: Vec<PackedGlyphEntry>) -> Self {
+        const MAX_HASH_SLOTS: usize = 1 << 24;
+        let hash_slots = if !entries.is_empty() && entries.len() < u32::MAX as usize {
+            match entries
+                .len()
+                .checked_mul(2)
+                .and_then(usize::checked_next_power_of_two)
+            {
+                Some(cap) if cap <= MAX_HASH_SLOTS => {
+                    let mut slots = vec![0u32; cap];
+                    let mask = cap - 1;
+                    for (idx, entry) in entries.iter().enumerate() {
+                        let s = entry.start as usize;
+                        let key = &key_bytes[s..s + entry.len as usize];
+                        let mut pos = (fnv1a_32(key) as usize) & mask;
+                        for _ in 0..Self::MAX_PROBES {
+                            if slots[pos] == 0 {
+                                slots[pos] = (idx as u32) + 1;
+                                break;
+                            }
+                            pos = (pos + 1) & mask;
+                        }
+                    }
+                    slots
+                }
+                _ => Vec::new(),
+            }
+        } else {
+            Vec::new()
+        };
+        Self {
+            key_bytes,
+            entries,
+            hash_slots,
+        }
+    }
+
     #[inline]
     fn key_slice(&self, entry: &PackedGlyphEntry) -> &[u8] {
         let s = entry.start as usize;
@@ -118,11 +173,33 @@ impl PackedGlyphToUnicode {
     }
 
     fn get(&self, name: &[u8]) -> Option<&GlyphUnicodeValue> {
+        if !self.hash_slots.is_empty() {
+            let mask = self.hash_slots.len() - 1;
+            let mut pos = (fnv1a_32(name) as usize) & mask;
+            for _ in 0..Self::MAX_PROBES {
+                let slot = self.hash_slots[pos];
+                if slot == 0 {
+                    return None;
+                }
+                let entry = &self.entries[(slot - 1) as usize];
+                if self.key_slice(entry) == name {
+                    return Some(&entry.value);
+                }
+                pos = (pos + 1) & mask;
+            }
+        }
         let idx = self
             .entries
             .binary_search_by(|e| self.key_slice(e).cmp(name))
             .ok()?;
         Some(&self.entries[idx].value)
+    }
+
+    fn prefix_bounds(&self, prefix: &[u8]) -> Option<(usize, usize)> {
+        let start = self.entries.partition_point(|e| self.key_slice(e) < prefix);
+        let end = start
+            + self.entries[start..].partition_point(|e| self.key_slice(e).starts_with(prefix));
+        (start < end).then_some((start, end))
     }
 
     fn has_prefix(&self, prefix: &[u8]) -> bool {
@@ -137,6 +214,56 @@ impl PackedGlyphToUnicode {
             .iter()
             .map(|e| (self.key_slice(e).to_vec(), e.value.clone()))
             .collect()
+    }
+}
+
+/// Borrowed view over `tfm:<tfm_name>/` overrides for one font during
+/// `write_tounicode` / `glyph_unicode`.
+pub(crate) struct TfmOverrideLookup<'a>(TfmOverrideInner<'a>);
+
+enum TfmOverrideInner<'a> {
+    None,
+    Packed {
+        table: &'a PackedGlyphToUnicode,
+        prefix_len: usize,
+        start: usize,
+        end: usize,
+    },
+    Owned {
+        map: &'a BTreeMap<Vec<u8>, GlyphUnicodeValue>,
+        buf: Vec<u8>,
+        prefix_len: usize,
+    },
+}
+
+impl<'a> TfmOverrideLookup<'a> {
+    #[inline]
+    pub(crate) fn get(&mut self, name: &[u8]) -> Option<&'a GlyphUnicodeValue> {
+        match &mut self.0 {
+            TfmOverrideInner::None => None,
+            TfmOverrideInner::Packed {
+                table,
+                prefix_len,
+                start,
+                end,
+            } => {
+                let slice = &table.entries[*start..*end];
+                let plen = *prefix_len;
+                let idx = slice
+                    .binary_search_by(|e| table.key_slice(e)[plen..].cmp(name))
+                    .ok()?;
+                Some(&slice[idx].value)
+            }
+            TfmOverrideInner::Owned {
+                map,
+                buf,
+                prefix_len,
+            } => {
+                buf.truncate(*prefix_len);
+                buf.extend_from_slice(name);
+                map.get(buf.as_slice())
+            }
+        }
     }
 }
 
@@ -296,10 +423,9 @@ impl GlyphToUnicode {
 
         if sorted {
             Ok(Self {
-                storage: GlyphStorage::Packed(Arc::new(PackedGlyphToUnicode {
-                    key_bytes,
-                    entries,
-                })),
+                storage: GlyphStorage::Packed(Arc::new(PackedGlyphToUnicode::new(
+                    key_bytes, entries,
+                ))),
             })
         } else {
             let mut map = BTreeMap::new();
@@ -355,6 +481,53 @@ impl GlyphToUnicode {
                 .is_some_and(|(name, _)| name.starts_with(prefix)),
             GlyphStorage::Packed(p) => p.has_prefix(prefix),
         }
+    }
+
+    /// Build a scoped lookup for `tfm:<tfm_name>/<glyph>` entries without
+    /// allocating when no overrides exist for `tfm_name` (or when backed by
+    /// the packed format table).
+    pub(crate) fn tfm_overrides(&self, tfm_name: &str) -> TfmOverrideLookup<'_> {
+        let tfm = tfm_name.as_bytes();
+        let total = 4 + tfm.len() + 1;
+        let mut stack = [0u8; 128];
+        let mut heap = Vec::new();
+        let prefix: &[u8] = if total <= stack.len() {
+            stack[..4].copy_from_slice(b"tfm:");
+            stack[4..4 + tfm.len()].copy_from_slice(tfm);
+            stack[4 + tfm.len()] = b'/';
+            &stack[..total]
+        } else {
+            heap.reserve_exact(total);
+            heap.extend_from_slice(b"tfm:");
+            heap.extend_from_slice(tfm);
+            heap.push(b'/');
+            &heap
+        };
+        let inner = match &self.storage {
+            GlyphStorage::Packed(p) => match p.prefix_bounds(prefix) {
+                Some((start, end)) => TfmOverrideInner::Packed {
+                    table: p,
+                    prefix_len: prefix.len(),
+                    start,
+                    end,
+                },
+                None => TfmOverrideInner::None,
+            },
+            GlyphStorage::Owned(m) => {
+                if self.has_prefix(prefix) {
+                    let mut buf = Vec::with_capacity(prefix.len() + 32);
+                    buf.extend_from_slice(prefix);
+                    TfmOverrideInner::Owned {
+                        map: m,
+                        buf,
+                        prefix_len: prefix.len(),
+                    }
+                } else {
+                    TfmOverrideInner::None
+                }
+            }
+        };
+        TfmOverrideLookup(inner)
     }
 
     /// All entries in exact-byte key order.
@@ -659,6 +832,76 @@ mod tests {
                     assert_eq!(digits, b"004100");
                 }
                 GlyphUnicodeValue::Undefined => assert_eq!(name, b"undefined"),
+            }
+        }
+    }
+
+    #[test]
+    fn packed_probe_limit_preserves_sorted_fallback_and_prefix_bounds() {
+        let mut keys = Vec::new();
+        let mut entries = Vec::new();
+        // 33 sorted keys in a 128-slot table, all starting at the last slot.
+        for i in 0..100_000 {
+            let name = format!("tfm:test/{i:05}");
+            if fnv1a_32(name.as_bytes()) & 127 != 127 {
+                continue;
+            }
+            entries.push(PackedGlyphEntry {
+                start: keys.len() as u32,
+                len: name.len() as u32,
+                value: GlyphUnicodeValue::Undefined,
+            });
+            keys.extend_from_slice(name.as_bytes());
+            if entries.len() > PackedGlyphToUnicode::MAX_PROBES {
+                break;
+            }
+        }
+        let map = PackedGlyphToUnicode::new(keys, entries);
+        assert_eq!(map.entries.len(), 33);
+        assert_eq!(map.hash_slots.iter().filter(|&&s| s != 0).count(), 32);
+        for entry in &map.entries {
+            assert_eq!(map.get(map.key_slice(entry)), Some(&entry.value));
+        }
+        assert_eq!(map.prefix_bounds(b"tfm:test/"), Some((0, 33)));
+        assert_eq!(map.prefix_bounds(b"tfm:test0"), None);
+    }
+
+    #[test]
+    fn packed_hash_index_and_tfm_overrides_match_owned_btree() {
+        let mut owned = GlyphToUnicode::new();
+        for i in 0..1500u32 {
+            let name = format!("g{i:04}");
+            let val = format!("{:04X}", 0x0041 + (i % 0x1000));
+            assert_eq!(owned.define(name.as_bytes(), val.as_bytes()), None);
+        }
+        assert_eq!(owned.define(b"tfm:cmr10/A", b"0042"), None);
+        assert_eq!(owned.define(b"tfm:cmr10/B", b"0041 0042"), None);
+        assert!(owned.define(b"tfm:cmr10/U", b"110000").is_some());
+        let long_tfm = "x".repeat(160);
+        let long_key = format!("tfm:{long_tfm}/Z");
+        assert_eq!(owned.define(long_key.as_bytes(), b"005A"), None);
+
+        let bytes = bincode::serialize(&owned).expect("serialize");
+        let mut reader = crate::dump::SliceBincodeReader::new(&bytes);
+        let packed = GlyphToUnicode::read_format(&mut reader).expect("read_format packed");
+        assert!(matches!(packed.storage, GlyphStorage::Packed(_)));
+        assert_eq!(packed, owned);
+
+        for (k, v) in owned.entries() {
+            assert_eq!(packed.get(k), Some(v), "mismatch for key {k:?}");
+        }
+        for i in 1500..2000u32 {
+            let absent = format!("g{i:04}");
+            assert_eq!(packed.get(absent.as_bytes()), None);
+        }
+        assert_eq!(packed.get(b""), None);
+        assert_eq!(packed.get(b"tfm:cmr10/missing"), None);
+
+        for tfm in ["cmr10", "cmr12", long_tfm.as_str()] {
+            let mut po = packed.tfm_overrides(tfm);
+            let mut oo = owned.tfm_overrides(tfm);
+            for glyph in [b"A".as_slice(), b"B", b"U", b"Z", b"missing", b""] {
+                assert_eq!(po.get(glyph), oo.get(glyph), "tfm={tfm} glyph={glyph:?}");
             }
         }
     }
