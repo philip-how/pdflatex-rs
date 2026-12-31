@@ -16,12 +16,11 @@ use nom::combinator::{map, map_opt, map_res, opt, verify};
 use nom::error::{ErrorKind, ParseError};
 use nom::multi::{fold_many0, fold_many1, many0, many0_count};
 use nom::sequence::{delimited, pair, preceded, separated_pair, terminated};
-use nom::{AsBytes, AsChar, Input, IResult, Parser};
-use nom_locate::LocatedSpan;
+use nom::{AsBytes, AsChar, IResult, Parser};
 
 pub(crate) mod cmap_parser;
 
-pub(crate) type ParserInput<'a> = LocatedSpan<&'a [u8], &'a str>;
+pub(crate) type ParserInput<'a> = &'a [u8];
 // Change this to something else that implements ParseError to get a
 // different error type out of nom.
 pub(crate) type NomError<'a> = nom::error::Error<ParserInput<'a>>;
@@ -85,11 +84,30 @@ fn white_space(input: ParserInput) -> NomResult<()> {
 }
 
 fn space(input: ParserInput) -> NomResult<()> {
-    fold_many0(
-        alt((map(take_while1(is_whitespace), |_| ()), comment)),
-        || {},
-        |_, _| (),
-    ).parse(input)
+    let mut i = 0;
+    let len = input.len();
+    while i < len {
+        let b = input[i];
+        if is_whitespace(b) {
+            i += 1;
+        } else if b == b'%' {
+            let mut j = i + 1;
+            while j < len && input[j] != b'\r' && input[j] != b'\n' {
+                j += 1;
+            }
+            if j >= len {
+                break;
+            }
+            if input[j] == b'\r' && j + 1 < len && input[j + 1] == b'\n' {
+                i = j + 2;
+            } else {
+                i = j + 1;
+            }
+        } else {
+            break;
+        }
+    }
+    Ok((&input[i..], ()))
 }
 
 fn integer(input: ParserInput) -> NomResult<i64> {
@@ -129,20 +147,53 @@ fn oct_char(input: ParserInput) -> NomResult<u8> {
     ).parse(input)
 }
 
+#[inline]
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 pub(crate) fn name(input: ParserInput) -> NomResult<Vec<u8>> {
-    preceded(
-        tag(&b"/"[..]),
-        many0(alt((
-            preceded(tag(&b"#"[..]), hex_char),
-            map_opt(take(1usize), |c: ParserInput| {
-                if c[0] != b'#' && is_regular(c[0]) {
-                    Some(c[0])
-                } else {
-                    None
+    if !input.starts_with(b"/") {
+        return Err(nom::Err::Error(NomError::from_error_kind(input, ErrorKind::Tag)));
+    }
+    let rest = &input[1..];
+    let mut pos = 0;
+    while pos < rest.len() {
+        let b = rest[pos];
+        if b == b'#' || !is_regular(b) {
+            break;
+        }
+        pos += 1;
+    }
+    if pos == rest.len() || rest[pos] != b'#' {
+        return Ok((&rest[pos..], rest[..pos].to_vec()));
+    }
+    let mut out = Vec::with_capacity(pos + 8);
+    out.extend_from_slice(&rest[..pos]);
+    while pos < rest.len() {
+        let b = rest[pos];
+        if b == b'#' {
+            if pos + 2 < rest.len() {
+                if let (Some(hi), Some(lo)) = (hex_nibble(rest[pos + 1]), hex_nibble(rest[pos + 2])) {
+                    out.push((hi << 4) | lo);
+                    pos += 3;
+                    continue;
                 }
-            }),
-        ))),
-    ).parse(input)
+            }
+            break;
+        } else if is_regular(b) {
+            out.push(b);
+            pos += 1;
+        } else {
+            break;
+        }
+    }
+    Ok((&rest[pos..], out))
 }
 
 fn escape_sequence(input: ParserInput) -> NomResult<Option<u8>> {
@@ -199,7 +250,7 @@ fn inner_literal_string(depth: usize) -> impl Fn(ParserInput) -> NomResult<Vec<u
 fn nested_literal_string(depth: usize) -> impl Fn(ParserInput) -> NomResult<Vec<u8>> {
     move |input| {
         if depth == 0 {
-            map(verify(tag(&b"too deep"[..]), |_| false), |_| vec![]).parse(input)
+            map(verify(tag(&b"too deep"[..]), |_: &[u8]| false), |_| vec![]).parse(input)
         } else {
             map(
                 delimited(tag(&b"("[..]), inner_literal_string(depth - 1), tag(&b")"[..])),
@@ -308,28 +359,6 @@ pub(crate) fn dict_dup(input: ParserInput) -> NomResult<Dictionary> {
     ).parse(input)
 }
 
-fn stream<'a>(input: ParserInput<'a>, reader: &Reader, already_seen: &mut HashSet<ObjectId>) -> NomResult<'a, Object> {
-    let (i, dict) = terminated(dictionary, (space, tag(&b"stream"[..]), space0, eol)).parse(input)?;
-
-    if let Ok(length) = dict.get(b"Length").and_then(|value| {
-        if let Ok(id) = value.as_reference() {
-            reader.get_object(id, already_seen).and_then(|value| value.as_i64())
-        } else {
-            value.as_i64()
-        }
-    }) {
-        if length < 0 {
-            // artificial error kind is created to allow descriptive nom errors
-            return Err(nom::Err::Failure(NomError::from_error_kind(i, ErrorKind::LengthValue)));
-        }
-        let (i, data) = terminated(take(length as usize), pair(opt(eol), tag(&b"endstream"[..]))).parse(i)?;
-        Ok((i, Object::Stream(Stream::new(dict, data.to_vec()))))
-    } else {
-        // Return position relative to the start of the stream dictionary.
-        Ok((i, Object::Stream(Stream::with_position(dict, input.len() - i.len()))))
-    }
-}
-
 fn unsigned_int<I: FromStr>(input: ParserInput) -> NomResult<I> {
     map_res(digit1, |digits: ParserInput| {
         I::from_str(str::from_utf8(&digits).unwrap())
@@ -345,18 +374,32 @@ fn reference(input: ParserInput) -> NomResult<Object> {
 }
 
 fn _direct_objects(input: ParserInput) -> NomResult<Object> {
-    alt((
-        null,
-        boolean,
-        reference,
-        map(real, Object::Real),
-        map(integer, Object::Integer),
-        map(name, Object::Name),
-        map(literal_string, Object::string_literal),
-        hexadecimal_string,
-        map(array, Object::Array),
-        map(dictionary, Object::Dictionary),
-    )).parse(input)
+    let Some(&first) = input.first() else {
+        return Err(nom::Err::Error(NomError::from_error_kind(input, ErrorKind::Alt)));
+    };
+    match first {
+        b'/' => map(name, Object::Name).parse(input),
+        b'[' => map(array, Object::Array).parse(input),
+        b'<' => {
+            if input.starts_with(b"<<") {
+                map(dictionary, Object::Dictionary).parse(input)
+            } else {
+                hexadecimal_string(input)
+            }
+        }
+        b'(' => map(literal_string, Object::string_literal).parse(input),
+        b'n' => null(input),
+        b't' | b'f' => boolean(input),
+        b'0'..=b'9' => alt((
+            reference,
+            map(real, Object::Real),
+            map(integer, Object::Integer),
+        ))
+        .parse(input),
+        b'+' | b'-' => alt((map(real, Object::Real), map(integer, Object::Integer))).parse(input),
+        b'.' => map(real, Object::Real).parse(input),
+        _ => Err(nom::Err::Error(NomError::from_error_kind(input, ErrorKind::Alt))),
+    }
 }
 
 fn _direct_object(input: ParserInput) -> NomResult<Object> {
@@ -368,17 +411,54 @@ pub fn direct_object(input: ParserInput) -> Option<Object> {
 }
 
 fn object<'a>(input: ParserInput<'a>, reader: &Reader, already_seen: &mut HashSet<ObjectId>) -> NomResult<'a, Object> {
-    terminated(
-        alt((|input| stream(input, reader, already_seen), _direct_objects)),
-        space,
-    ).parse(input)
+    if input.starts_with(b"<<") {
+        let dict_start_len = input.len();
+        let (after_dict, dict) = dictionary(input)?;
+        let (after_space, ()) = space(after_dict)?;
+        if let Ok((after_stream_hdr, _)) = (tag(&b"stream"[..]), space0, eol).parse(after_space) {
+            if let Ok(length) = dict.get(b"Length").and_then(|value| {
+                if let Ok(id) = value.as_reference() {
+                    reader.get_object(id, already_seen).and_then(|value| value.as_i64())
+                } else {
+                    value.as_i64()
+                }
+            }) {
+                if length < 0 {
+                    // artificial error kind is created to allow descriptive nom errors
+                    return Err(nom::Err::Failure(NomError::from_error_kind(
+                        after_stream_hdr,
+                        ErrorKind::LengthValue,
+                    )));
+                }
+                match terminated(take(length as usize), pair(opt(eol), tag(&b"endstream"[..]))).parse(after_stream_hdr) {
+                    Ok((i, data)) => {
+                        let (i, ()) = space(i)?;
+                        return Ok((i, Object::Stream(Stream::new(dict, data.to_vec()))));
+                    }
+                    Err(nom::Err::Failure(e)) => return Err(nom::Err::Failure(e)),
+                    Err(_) => {
+                        // Match `alt((stream, _direct_objects))` backtracking to the parsed dictionary.
+                        return Ok((after_space, Object::Dictionary(dict)));
+                    }
+                }
+            } else {
+                // Return position relative to the start of the stream dictionary.
+                let pos = dict_start_len - after_stream_hdr.len();
+                let (i, ()) = space(after_stream_hdr)?;
+                return Ok((i, Object::Stream(Stream::with_position(dict, pos))));
+            }
+        }
+        return Ok((after_space, Object::Dictionary(dict)));
+    }
+    terminated(_direct_objects, space).parse(input)
 }
 
 pub fn indirect_object(
     input: ParserInput, offset: usize, expected_id: Option<ObjectId>, reader: &Reader,
     already_seen: &mut HashSet<ObjectId>,
 ) -> crate::Result<(ObjectId, Object)> {
-    let (id, mut object) = _indirect_object(input.take_from(offset), offset, expected_id, reader, already_seen)?;
+    let slice = input.get(offset..).ok_or(Error::InvalidOffset(offset))?;
+    let (id, mut object) = _indirect_object(slice, offset, expected_id, reader, already_seen)?;
 
     offset_stream(&mut object, offset);
 
@@ -506,8 +586,8 @@ pub fn xref_start(input: ParserInput) -> Option<i64> {
 }
 
 fn trim_spaces<'a, O>(
-    p: impl Parser<ParserInput<'a>, Output = O, Error = nom::error::Error<LocatedSpan<&'a [u8], &'a str>>>,
-) -> impl Parser<ParserInput<'a>, Output = O, Error = nom::error::Error<LocatedSpan<&'a [u8], &'a str>>> {
+    p: impl Parser<ParserInput<'a>, Output = O, Error = NomError<'a>>,
+) -> impl Parser<ParserInput<'a>, Output = O, Error = NomError<'a>> {
     delimited(many0(tag(" ")), p, many0(tag(" ")))
 }
 
@@ -636,7 +716,7 @@ mod tests {
     use super::*;
 
     fn test_span(s: &'_ [u8]) -> ParserInput<'_> {
-        LocatedSpan::new_extra(s, "test")
+        s
     }
 
     fn tstrip<O>(r: NomResult<O>) -> Option<O> {

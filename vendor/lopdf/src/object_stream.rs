@@ -1,4 +1,4 @@
-use crate::parser::{self, ParserInput};
+use crate::parser;
 use crate::{dictionary, Document, Error, Object, ObjectId, Result, Stream};
 use std::collections::BTreeMap;
 use std::num::TryFromIntError;
@@ -80,7 +80,7 @@ impl ObjectStream {
                 warn!("out-of-bounds offset in object stream");
                 return None;
             }
-            let object = parser::direct_object(ParserInput::new_extra(&stream.content[offset..], "direct object"))?;
+            let object = parser::direct_object(&stream.content[offset..])?;
 
             Some(((id, 0), object))
         };

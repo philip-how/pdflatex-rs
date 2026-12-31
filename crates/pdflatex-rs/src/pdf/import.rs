@@ -1891,4 +1891,84 @@ mod lifecycle_tests {
         );
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn lopdf_slice_parser_preserves_names_comments_streams_and_all_object_types() {
+        // Build a synthetic PDF exercising non-stream dictionaries, `#XX` escaped names,
+        // `%` comments (\n, \r\n, \r), missing `/Length` stream recovery at non-zero offset,
+        // negative `/Length` rejection, and every direct object kind.
+        let mut pdf = Vec::new();
+        pdf.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+        let mut offsets = Vec::new();
+
+        // 1 0 obj: Catalog
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"1 0 obj\n% comment lf\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+        // 2 0 obj: Pages
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"2 0 obj\r\n% comment crlf\r\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\r\nendobj\r\n");
+        // 3 0 obj: Page with all direct object value kinds & escaped name
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(
+            b"3 0 obj\r% comment cr\r<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100.5 200] \
+              /Esc#20Name /Val#231 /NullVal null /BoolT true /BoolF false \
+              /Nums [-5 +7 .25 -.5 10.] /Hex <4142> /Lit (hi \\(ok\\)) \
+              /Contents 4 0 R /BadStream 5 0 R >>\nendobj\n",
+        );
+        // 4 0 obj: Stream with indirect `/Length 6 0 R` at non-zero offset
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"4 0 obj\n<< /Length 6 0 R >>\nstream\nBT ET\nendstream\nendobj\n");
+        // 5 0 obj: Stream with negative /Length (must fail object load cleanly, not parse as dict)
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"5 0 obj\n<< /Length -4 >>\nstream\nabcd\nendstream\nendobj\n");
+        // 6 0 obj: Indirect length for stream 4
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"6 0 obj\n5\nendobj\n");
+        // 7 0 obj: Stream missing `/Length` (records exact `start_position` offset)
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(b"7 0 obj\n<< /Custom 1 >>\nstream\n");
+        let stream7_start = pdf.len();
+        pdf.extend_from_slice(b"XYZ\nendstream\nendobj\n");
+
+        let xref_off = pdf.len();
+        pdf.extend_from_slice(format!("xref\n0 {}\n", offsets.len() + 1).as_bytes());
+        pdf.extend_from_slice(b"0000000000 65535 f \n");
+        for off in &offsets {
+            pdf.extend_from_slice(format!("{off:010} 00000 n \n").as_bytes());
+        }
+        pdf.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_off}\n%%EOF\n",
+                offsets.len() + 1
+            )
+            .as_bytes(),
+        );
+
+        let src = SourceDocument::open(&pdf).expect("valid synthetic PDF");
+        let (info, warnings) = src.page_info(None, 1, BOX_SPEC_MEDIA, 1, 7).unwrap();
+        assert!(warnings.is_empty());
+        assert_eq!(info.bbox, [0.0, 0.0, 100.5, 200.0]);
+
+        let page = src.doc.get_dictionary((3, 0)).unwrap();
+        assert_eq!(page.get(b"Esc Name").unwrap().as_name().unwrap(), b"Val#1");
+        assert!(matches!(page.get(b"NullVal").unwrap(), Object::Null));
+        assert_eq!(page.get(b"BoolT").unwrap().as_bool().unwrap(), true);
+        assert_eq!(page.get(b"BoolF").unwrap().as_bool().unwrap(), false);
+        assert_eq!(page.get(b"Hex").unwrap().as_str().unwrap(), b"AB");
+        assert_eq!(page.get(b"Lit").unwrap().as_str().unwrap(), b"hi (ok)");
+        let nums = page.get(b"Nums").unwrap().as_array().unwrap();
+        assert_eq!(nums[0].as_i64().unwrap(), -5);
+        assert_eq!(nums[1].as_i64().unwrap(), 7);
+        assert_eq!(nums[2].as_float().unwrap(), 0.25);
+        assert_eq!(nums[3].as_float().unwrap(), -0.5);
+        assert_eq!(nums[4].as_float().unwrap(), 10.0);
+
+        let stream4 = src.doc.get_object((4, 0)).unwrap().as_stream().unwrap();
+        assert_eq!(stream4.content.as_slice(), b"BT ET");
+        // Negative /Length stream fails object load instead of falling back to Dictionary.
+        assert!(src.doc.get_object((5, 0)).is_err());
+        // Missing /Length stream preserves exact file-relative `start_position`.
+        let stream7 = src.doc.get_object((7, 0)).unwrap().as_stream().unwrap();
+        assert_eq!(stream7.start_position, Some(stream7_start));
+    }
 }
