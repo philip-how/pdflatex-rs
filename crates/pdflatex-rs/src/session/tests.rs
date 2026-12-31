@@ -2404,3 +2404,73 @@ fn review_replaced_parent_directory_refuses_before_publication() {
     assert_eq!(std::fs::read(dir.join("out/data.txt")).unwrap(), b"data\n");
     cleanup(&dir);
 }
+
+#[test]
+fn find_file_preserves_overlay_symlinks_hardlinks_and_casefold_after_fast_path() {
+    let dir = test_dir("overlay-lookup-edge-cases");
+    let sub = dir.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::write(dir.join("disk.tex"), b"disk\n").unwrap();
+    #[cfg(unix)]
+    {
+        std::fs::hard_link(dir.join("disk.tex"), dir.join("disk_hard.tex")).unwrap();
+        std::os::unix::fs::symlink(&sub, dir.join("sublink")).unwrap();
+        std::os::unix::fs::symlink(sub.join("MemOnly.AUX"), dir.join("dangling_mem.aux")).unwrap();
+        std::os::unix::fs::symlink(sub.join("MemOnly.AUX"), sub.join("sub_dangling.aux")).unwrap();
+    }
+
+    let resolver = std::sync::Arc::new(
+        pdflatex_rs_kpse::Kpse::with_env_at(
+            "pdflatex",
+            &dir,
+            vec![
+                ("TEXINPUTS".to_string(), ".:sub//:".to_string()),
+                ("texmf_casefold_search".to_string(), "1".to_string()),
+            ],
+            &dir,
+        )
+        .unwrap(),
+    );
+    let mut layer = FileLayer::new(dir.clone(), dir.clone(), resolver, 946_684_800);
+    // Stage both a disk-backed source overlay and an output-only memory file.
+    layer.install_source(Path::new("disk.tex"), b"overlay-disk\n".to_vec());
+    layer.open_output(1, "sub/MemOnly.AUX").unwrap();
+    layer.write_output(1, b"mem-only\n");
+    layer.close_output(1);
+
+    // Unrelated miss stays absent.
+    assert!(layer.find_file("definitely_missing_xyz", pdflatex_rs_kpse::Format::Tex).is_none());
+
+    // Exact memory-only overlay hit (local and through symlinked parent).
+    assert!(layer.find_file("sub/MemOnly.AUX", pdflatex_rs_kpse::Format::Tex).is_some());
+    #[cfg(unix)]
+    {
+        assert!(layer.find_file("sublink/MemOnly.AUX", pdflatex_rs_kpse::Format::Tex).is_some());
+        // Dangling symlink pointing to memory-only overlay file resolves as overlay.
+        assert!(layer.find_file("dangling_mem.aux", pdflatex_rs_kpse::Format::Tex).is_some());
+        assert_eq!(
+            layer.read_file(Path::new("dangling_mem.aux"), ReadMode::Whole),
+            Some(b"mem-only\n".to_vec())
+        );
+        // Subdir dangling symlink also resolves via explicit path / disk search.
+        assert!(layer.find_file("./sub/sub_dangling.aux", pdflatex_rs_kpse::Format::Tex).is_some());
+        // Hardlink to an overlaid disk file still sees the overlay bytes.
+        assert!(layer.find_file("disk_hard.tex", pdflatex_rs_kpse::Format::Tex).is_some());
+        assert_eq!(
+            layer.read_file(Path::new("disk_hard.tex"), ReadMode::Whole),
+            Some(b"overlay-disk\n".to_vec())
+        );
+        for spelling in ["disk_hard.tex/.", "disk_hard.tex/./.", "disk_hard.tex/"] {
+            assert!(
+                layer.find_file(spelling, pdflatex_rs_kpse::Format::Tex).is_some(),
+                "lost overlaid hardlink at {spelling}"
+            );
+        }
+        // Casefold & exact match on memory-only overlay file through recursive sub// disk search & symlinked parent.
+        assert!(layer.find_file("MemOnly.AUX", pdflatex_rs_kpse::Format::Tex).is_some());
+        assert!(layer.find_file("memonly.aux", pdflatex_rs_kpse::Format::Tex).is_some());
+        assert!(layer.find_file("sub/memonly.aux", pdflatex_rs_kpse::Format::Tex).is_some());
+        assert!(layer.find_file("sublink/memonly.aux", pdflatex_rs_kpse::Format::Tex).is_some());
+    }
+    cleanup(&dir);
+}

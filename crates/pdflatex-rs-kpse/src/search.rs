@@ -745,6 +745,209 @@ mod tests {
         assert!(glob("a/x/pk/modeless", "//pk//"));
         assert!(!glob("a/x/pk/modeless", "//pk"));
     }
+
+    #[test]
+    fn find_with_overlay_preserves_predicate_authority_callback_order_and_casefold_reprobe() {
+        use std::cell::{Cell, RefCell};
+
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "pdflatex-rs-kpse-overlay-contract-{}-{stamp}",
+            std::process::id()
+        ));
+        for dir in ["a", "b"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(root.join("a/noext"), b"disk").unwrap();
+
+        let make_resolver = |paths: &str, casefold: bool| {
+            Kpse::with_env_at(
+                "pdflatex",
+                &root,
+                [
+                    ("TEXINPUTS".to_string(), paths.to_string()),
+                    ("PKFONTS".to_string(), "a:b".to_string()),
+                    (
+                        "texmf_casefold_search".to_string(),
+                        if casefold { "1" } else { "0" }.to_string(),
+                    ),
+                ],
+                &root,
+            )
+            .unwrap()
+        };
+
+        // Predicate retains exact authority even with empty overlay enumeration
+        // across Direct, Disk, and PK lookups.
+        let empty = Vec::<PathBuf>::new;
+        let only_direct = |p: &Path| p == root.join("a/virtual.tex");
+        let r = make_resolver("a:b", false);
+        assert_eq!(
+            r.find_with_overlay("./a/virtual.tex", Format::Tex, &only_direct, &empty),
+            Some((PathBuf::from("./a/virtual.tex"), crate::SearchOrigin::Direct))
+        );
+        assert_eq!(
+            r.find_with_overlay("virtual.tex", Format::Tex, &only_direct, &empty),
+            Some((PathBuf::from("a/virtual.tex"), crate::SearchOrigin::Disk))
+        );
+        assert_eq!(
+            r.find_with_overlay(
+                "pk-only.600pk",
+                Format::Pk,
+                &|p| p == root.join("b/pk-only.600pk"),
+                &empty
+            ),
+            Some((PathBuf::from("b/pk-only.600pk"), crate::SearchOrigin::Disk))
+        );
+
+        // Explicit existing disk input preserves original overlay callback count.
+        let calls = Cell::new(0usize);
+        assert_eq!(
+            r.find_with_overlay(
+                "./a/noext",
+                Format::Tex,
+                &|_| {
+                    calls.set(calls.get() + 1);
+                    false
+                },
+                &empty
+            ),
+            Some((PathBuf::from("./a/noext"), crate::SearchOrigin::Direct))
+        );
+        assert_eq!(calls.get(), 2);
+
+        // Live enumeration: predicate mutation during first pass is observed by overlay_paths.
+        let r = make_resolver("a:b", true);
+        let target = root.join("a/LATE.tex");
+        let visible = Cell::new(false);
+        let probe = |p: &Path| {
+            if p.starts_with(root.join("b")) {
+                visible.set(true);
+            }
+            visible.get() && p == target
+        };
+        let list = || {
+            if visible.get() {
+                vec![target.clone()]
+            } else {
+                Vec::new()
+            }
+        };
+        assert_eq!(
+            r.find_with_overlay("late.tex", Format::Tex, &probe, &list),
+            Some((PathBuf::from("a/LATE.tex"), crate::SearchOrigin::Disk))
+        );
+        assert!(visible.get());
+
+        // Preloaded negative listing of `a` + first-pass creation of `a/fresh.tex`
+        // during probe of `b/fresh.tex`: second exact probe during casefold fallback finds it.
+        let r = make_resolver("a:b", true);
+        assert!(r.find("warmup-nonexistent.tex", Format::Tex).is_none());
+        let created = root.join("a/fresh.tex");
+        let keys = || vec![root.join("b/fresh.tex")];
+        let create_earlier = |p: &Path| {
+            if p == root.join("b/fresh.tex") {
+                std::fs::write(&created, b"new").unwrap();
+            }
+            false
+        };
+        assert_eq!(
+            r.find_with_overlay("fresh.tex", Format::Tex, &create_earlier, &keys),
+            Some((PathBuf::from("a/fresh.tex"), crate::SearchOrigin::Disk))
+        );
+
+        // Stateful exact predicate sees the second exact pass during casefold fallback.
+        let r = make_resolver("a:b", true);
+        let seen = RefCell::new(Vec::new());
+        let stateful_exact = |path: &Path| {
+            if path == root.join("a/stateful.tex") {
+                seen.borrow_mut().push(path.to_path_buf());
+            }
+            seen.borrow().len() >= 2 && path == root.join("a/stateful.tex")
+        };
+        let potential = || vec![root.join("a/stateful.tex")];
+        assert_eq!(
+            r.find_with_overlay("stateful.tex", Format::Tex, &stateful_exact, &potential),
+            Some((PathBuf::from("a/stateful.tex"), crate::SearchOrigin::Disk))
+        );
+        assert_eq!(seen.borrow().len(), 2);
+
+        // Candidate parent identity is captured BEFORE any matching overlay callback
+        // runs (so retargeting a symlinked search dir inside the callback does not
+        // break subsequent canonical parent matches), and matching overlay parents
+        // are resolved live without caching.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::symlink;
+
+            // 1) Live canonicalization of matching overlay parent after callback retarget.
+            let r = make_resolver("a:b", true);
+            let movable_parent = root.join("dynamic");
+            symlink("a", &movable_parent).unwrap();
+            let alias = movable_parent.join("FOLD.TEX");
+            let mutation_trigger = root.join("a/FOLD.TEX");
+            let overlay_keys = || vec![alias.clone(), mutation_trigger.clone()];
+            let move_parent = |p: &Path| {
+                if p == mutation_trigger {
+                    std::fs::remove_file(&movable_parent).unwrap();
+                    symlink("b", &movable_parent).unwrap();
+                }
+                p == alias && std::fs::canonicalize(&movable_parent).unwrap() == root.join("b")
+            };
+            assert_eq!(
+                r.find_with_overlay("fold.tex", Format::Tex, &move_parent, &overlay_keys),
+                Some((PathBuf::from("b/FOLD.TEX"), crate::SearchOrigin::Disk))
+            );
+
+            // 2) Candidate parent symlink retargeted during first matching overlay callback.
+            for name in ["old", "new"] {
+                std::fs::create_dir(root.join(name)).unwrap();
+            }
+            let search_parent = root.join("search-link");
+            symlink("old", &search_parent).unwrap();
+            let r = make_resolver("search-link", true);
+            let first = search_parent.join("SWITCH.TEX");
+            let second = root.join("old/SWITCH.TEX");
+            let switch_keys = || vec![first.clone(), second.clone()];
+            let retarget_search_parent = |p: &Path| {
+                if p == first {
+                    std::fs::remove_file(&search_parent).unwrap();
+                    symlink("new", &search_parent).unwrap();
+                }
+                p == second
+            };
+            assert_eq!(
+                r.find_with_overlay(
+                    "switch.tex",
+                    Format::Tex,
+                    &retarget_search_parent,
+                    &switch_keys
+                ),
+                Some((
+                    PathBuf::from("search-link/SWITCH.TEX"),
+                    crate::SearchOrigin::Disk
+                ))
+            );
+            assert_eq!(
+                std::fs::read_link(&search_parent).unwrap(),
+                Path::new("new")
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+fn casefold_name_matches(name: &OsStr, wanted_lower: &str) -> bool {
+    let lossy = name.to_string_lossy();
+    if lossy.is_ascii() && wanted_lower.is_ascii() {
+        lossy.eq_ignore_ascii_case(wanted_lower)
+    } else {
+        lossy.to_lowercase() == wanted_lower
+    }
 }
 
 pub(crate) fn overlay_casefold(
@@ -757,9 +960,21 @@ pub(crate) fn overlay_casefold(
         return None;
     }
     let parent = candidate.parent()?;
-    let parent_identity = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
     let wanted = candidate.file_name()?.to_string_lossy().to_lowercase();
+    if !paths.iter().any(|path| {
+        path.file_name()
+            .is_some_and(|name| casefold_name_matches(name, &wanted))
+    }) {
+        return None;
+    }
+    let parent_identity = std::fs::canonicalize(parent).unwrap_or_else(|_| parent.to_path_buf());
     for path in paths {
+        let Some(file_name) = path.file_name() else {
+            continue;
+        };
+        if !casefold_name_matches(file_name, &wanted) {
+            continue;
+        }
         let Some(overlay_parent) = path.parent() else {
             continue;
         };
@@ -768,12 +983,8 @@ pub(crate) fn overlay_casefold(
         {
             continue;
         }
-        if path
-            .file_name()
-            .is_some_and(|name| name.to_string_lossy().to_lowercase() == wanted)
-            && (path.is_file() || overlay.is_some_and(|probe| probe(&path)))
-        {
-            return Some(candidate.with_file_name(path.file_name()?));
+        if path.is_file() || overlay.is_some_and(|probe| probe(&path)) {
+            return Some(candidate.with_file_name(file_name));
         }
     }
     None

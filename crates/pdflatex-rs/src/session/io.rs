@@ -776,8 +776,38 @@ impl FileLayer {
         })
     }
 
+    fn absolute_cow<'a>(&self, path: &'a Path) -> std::borrow::Cow<'a, Path> {
+        if path.is_absolute() {
+            std::borrow::Cow::Borrowed(path)
+        } else {
+            std::borrow::Cow::Owned(self.cwd.join(path))
+        }
+    }
+
+    fn overlay_has_exact_file_name(&self, name: &std::ffi::OsStr) -> bool {
+        self.overlay
+            .keys()
+            .any(|id| id.file_name() == Some(name))
+    }
+
     fn has_overlay_path(&self, path: &Path) -> bool {
-        self.entry_for_target(&self.resolve(path)).is_some()
+        if self.overlay.is_empty() {
+            return false;
+        }
+        let entry_path = self.absolute_cow(path);
+        match std::fs::symlink_metadata(&entry_path) {
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                if let Some(file_name) = final_normal_name(&entry_path) {
+                    if !self.overlay_has_exact_file_name(file_name) {
+                        return false;
+                    }
+                    let id = canonical_or_parent(&entry_path);
+                    return self.overlay.contains_key(&id);
+                }
+                self.entry_for_target(&self.resolve(path)).is_some()
+            }
+            _ => self.entry_for_target(&self.resolve(path)).is_some(),
+        }
     }
 
     /// Canonical identity for an arbitrary spelling.  Missing finals use the
@@ -906,33 +936,47 @@ impl FileLayer {
     pub(crate) fn find_file(&mut self, name: &str, format: Format) -> Option<(PathBuf, String)> {
         let local = self.absolute(Path::new(name));
         let display = crate::host::local_display(name);
-        let local_target = self.resolve(&local);
-        if self.entry_for_target(&local_target).is_some() {
-            self.journal.record(JournalEvent::Lookup {
-                format,
-                name: name.as_bytes().to_vec(),
-                outcome: LookupOutcome::Present {
-                    path: local.clone(),
-                    via: LookupVia::Overlay,
-                },
-            });
-            if self.ledger.enabled() {
-                let identity = TargetIdentity::overlay(&local_target);
-                self.guard_lookup(
-                    name.as_bytes(),
+        let local_missing = matches!(
+            std::fs::symlink_metadata(&local),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound
+        );
+        let may_be_overlay = !self.overlay.is_empty()
+            && (!local_missing
+                || final_normal_name(&local)
+                    .is_none_or(|file_name| self.overlay_has_exact_file_name(file_name)));
+        let local_target = if may_be_overlay {
+            let target = self.resolve(&local);
+            if self.entry_for_target(&target).is_some() {
+                self.journal.record(JournalEvent::Lookup {
                     format,
-                    Some(LookupVia::Overlay),
-                    Some(&identity),
-                );
-                self.record_lookup(
-                    name.as_bytes(),
-                    format,
-                    Some((&local, LookupVia::Overlay, identity)),
-                );
+                    name: name.as_bytes().to_vec(),
+                    outcome: LookupOutcome::Present {
+                        path: local.clone(),
+                        via: LookupVia::Overlay,
+                    },
+                });
+                if self.ledger.enabled() {
+                    let identity = TargetIdentity::overlay(&target);
+                    self.guard_lookup(
+                        name.as_bytes(),
+                        format,
+                        Some(LookupVia::Overlay),
+                        Some(&identity),
+                    );
+                    self.record_lookup(
+                        name.as_bytes(),
+                        format,
+                        Some((&local, LookupVia::Overlay, identity)),
+                    );
+                }
+                return Some((PathBuf::from(name), display));
             }
-            return Some((PathBuf::from(name), display));
-        }
-        if crate::host::readable_input(&local) {
+            Some(target)
+        } else {
+            None
+        };
+        if !local_missing && crate::host::readable_input(&local) {
+            let local_target = local_target.unwrap_or_else(|| self.resolve(&local));
             self.journal.record(JournalEvent::Lookup {
                 format,
                 name: name.as_bytes().to_vec(),
@@ -2834,6 +2878,14 @@ fn writable_path(path: &Path) -> bool {
     };
     // SAFETY: name is NUL-terminated and access does not retain its pointer.
     unsafe { libc::access(name.as_ptr(), libc::W_OK) == 0 }
+}
+
+fn final_normal_name(path: &Path) -> Option<&std::ffi::OsStr> {
+    // Path components normalize trailing separators and dots. Such spellings
+    // need full resolution because the normalized file may have an inode alias.
+    let name = path.file_name()?;
+    let raw = path.as_os_str().as_encoded_bytes();
+    raw.ends_with(name.as_encoded_bytes()).then_some(name)
 }
 
 fn parent_of(path: &Path) -> &Path {
