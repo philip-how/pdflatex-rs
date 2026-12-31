@@ -17,8 +17,12 @@ use std::io::Write;
 use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+#[cfg(not(target_arch = "wasm32"))]
+use std::sync::atomic::AtomicUsize;
 use std::time::{Duration, Instant};
 
 use crate::cmd::BATCH_MODE;
@@ -729,6 +733,60 @@ fn strip_rgba_row_to_rgb_scanline(row: &[u8], width: usize, dst_scanline: &mut [
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+const MAX_PNG_PARALLEL_WORKERS: usize = 4;
+#[cfg(not(target_arch = "wasm32"))]
+const PNG_PARALLEL_STRIPES: usize = 12;
+#[cfg(not(target_arch = "wasm32"))]
+const MIN_PNG_STRIPE_BYTES: usize = 160 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const MIN_PARALLEL_RGB_PNG_BYTES: usize = 1024 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const MIN_PARALLEL_GRAY_PNG_BYTES: usize = 4 * 1024 * 1024;
+/// Cap on owned parallel PNG stripe and worker buffers (worker Deflate
+/// states, output/batch buffers, and worst-case incompressible Vec capacities
+/// across every stripe). Covers ordinary dense 150-DPI RGB24 pages (up to 16 MiB
+/// worst case) while routing oversized frames (e.g. 4096x4096) directly to the
+/// single-allocation serial encoder before allocating any parallel state.
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_PARALLEL_PNG_WORST_CASE_BYTES: usize = 16 * 1024 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const MIN_PARALLEL_PNG_ROWS: usize = 64;
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_PNG_BATCH_BYTES: usize = 128 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const MAX_PNG_BATCH_RETAIN_BYTES: usize = 256 * 1024;
+#[cfg(not(target_arch = "wasm32"))]
+const PNG_DEFLATE_OUT_BUF_BYTES: usize = 65_536;
+#[cfg(not(target_arch = "wasm32"))]
+// zlib-rs 0.6.8 requests 380,032 bytes for level 1 with a 15-bit window
+// on x86-64. Leave room for state layout and alignment across targets.
+const PNG_DEFLATE_STATE_EST_BYTES: usize = 512 * 1024;
+
+#[cfg(not(target_arch = "wasm32"))]
+struct PngDeflateSlot {
+    def: zlib_rs::Deflate,
+    batch: Vec<u8>,
+    out_buf: Vec<u8>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl PngDeflateSlot {
+    fn new(zlib_header: bool) -> Self {
+        Self {
+            def: zlib_rs::Deflate::new(1, zlib_header, 15),
+            batch: Vec::new(),
+            out_buf: vec![0u8; PNG_DEFLATE_OUT_BUF_BYTES],
+        }
+    }
+
+    fn trim_batch(&mut self) {
+        if self.batch.capacity() > MAX_PNG_BATCH_RETAIN_BYTES {
+            self.batch = Vec::new();
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn deflate_preview_stream_feed(
     def: &mut zlib_rs::Deflate,
     input: &[u8],
@@ -743,265 +801,426 @@ fn deflate_preview_stream_feed(
         let status = def
             .compress(&input[in_pos..], out_buf, flush)
             .map_err(|e| format!("PNG zlib compression failed: {e:?}"))?;
-        in_pos += (def.total_in() - prev_in) as usize;
+        let consumed = (def.total_in() - prev_in) as usize;
         let wrote = (def.total_out() - prev_out) as usize;
+        in_pos += consumed;
         compressed.extend_from_slice(&out_buf[..wrote]);
         match flush {
             zlib_rs::DeflateFlush::Finish => {
                 if status == zlib_rs::Status::StreamEnd {
                     return Ok(());
                 }
+                if consumed == 0 && wrote == 0 {
+                    return Err("PNG zlib finish made no progress".to_string());
+                }
             }
             _ => {
                 if in_pos == input.len() && wrote < out_buf.len() {
                     return Ok(());
+                }
+                if consumed == 0 && wrote == 0 {
+                    return Err("PNG zlib compression made no progress".to_string());
                 }
             }
         }
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn acquire_preview_deflate(slot: &mut Option<zlib_rs::Deflate>) -> &mut zlib_rs::Deflate {
-    match slot {
-        Some(def) => {
-            def.reset();
-            def
+enum PngRowSource<'a> {
+    Gray8 {
+        width: usize,
+        data: &'a [u8],
+    },
+    PrebuiltGrayScanlines {
+        stride: usize,
+        data: &'a [u8],
+    },
+    Rgb24 {
+        row_rgb_len: usize,
+        data: &'a [u8],
+    },
+    RgbaToRgb {
+        width: usize,
+        row_rgba_len: usize,
+        row_rgb_len: usize,
+        data: &'a [u8],
+    },
+}
+
+impl<'a> PngRowSource<'a> {
+    fn color_type(&self) -> u8 {
+        match self {
+            Self::Gray8 { .. } | Self::PrebuiltGrayScanlines { .. } => 0,
+            Self::Rgb24 { .. } | Self::RgbaToRgb { .. } => 2,
         }
-        None => slot.insert(zlib_rs::Deflate::new(1, true, 15)),
+    }
+
+    fn stride(&self) -> usize {
+        match self {
+            Self::Gray8 { width, .. } => 1 + width,
+            Self::PrebuiltGrayScanlines { stride, .. } => *stride,
+            Self::Rgb24 { row_rgb_len, .. } | Self::RgbaToRgb { row_rgb_len, .. } => {
+                1 + row_rgb_len
+            }
+        }
+    }
+
+    #[inline]
+    fn write_row(&self, y: usize, dst: &mut [u8]) {
+        match self {
+            Self::Gray8 { width, data } => {
+                let start = y * width;
+                dst[0] = 0; // PNG filter type 0 (None)
+                dst[1..].copy_from_slice(&data[start..start + width]);
+            }
+            Self::PrebuiltGrayScanlines { stride, data } => {
+                let start = y * stride;
+                dst.copy_from_slice(&data[start..start + stride]);
+            }
+            Self::Rgb24 { row_rgb_len, data } => {
+                let start = y * row_rgb_len;
+                dst[0] = 0; // PNG filter type 0 (None)
+                dst[1..].copy_from_slice(&data[start..start + row_rgb_len]);
+            }
+            Self::RgbaToRgb {
+                width,
+                row_rgba_len,
+                data,
+                ..
+            } => {
+                let start = y * row_rgba_len;
+                strip_rgba_row_to_rgb_scanline(&data[start..start + row_rgba_len], *width, dst);
+            }
+        }
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn deflate_preview_gray_bytes(
-    scanlines: &[u8],
-    deflate_slot: &mut Option<zlib_rs::Deflate>,
-) -> Result<Vec<u8>, String> {
-    let def = acquire_preview_deflate(deflate_slot);
-    let mut compressed = Vec::with_capacity((scanlines.len() / 8).clamp(4096, 512 * 1024));
-    let mut out_buf = [0u8; 65_536];
-    deflate_preview_stream_feed(
-        def,
-        scanlines,
-        zlib_rs::DeflateFlush::Finish,
-        &mut out_buf,
-        &mut compressed,
-    )?;
-    Ok(compressed)
-}
+fn compress_png_row_range(
+    source: &PngRowSource<'_>,
+    y0: usize,
+    y1: usize,
+    slot: &mut PngDeflateSlot,
+    end_flush: zlib_rs::DeflateFlush,
+    compute_adler: bool,
+    out: &mut Vec<u8>,
+) -> Result<(u32, u64), String> {
+    let stride = source.stride();
+    slot.def.reset();
+    let mut adler = 1u32;
+    let mut raw_bytes = 0u64;
 
-#[cfg(not(target_arch = "wasm32"))]
-fn deflate_preview_raw_gray_rows(
-    width: usize,
-    gray: &[u8],
-    deflate_slot: &mut Option<zlib_rs::Deflate>,
-) -> Result<Vec<u8>, String> {
-    let stride = 1 + width;
-    let batch_rows = 16usize;
-    let mut batch = vec![0u8; stride * batch_rows];
-    let def = acquire_preview_deflate(deflate_slot);
-    let mut compressed = Vec::with_capacity((gray.len() / 8).clamp(4096, 512 * 1024));
-    let mut out_buf = [0u8; 65_536];
-
-    let mut rows_it = gray.chunks_exact(width);
-    loop {
-        let mut count = 0usize;
-        for _ in 0..batch_rows {
-            let Some(row) = rows_it.next() else {
-                break;
-            };
-            let dst = &mut batch[count * stride..(count + 1) * stride];
-            dst[0] = 0; // PNG filter type 0 (None)
-            dst[1..].copy_from_slice(row);
-            count += 1;
+    if let PngRowSource::PrebuiltGrayScanlines { data, .. } = source {
+        let slice = &data[y0 * stride..y1 * stride];
+        if compute_adler {
+            adler = zlib_rs::adler32::adler32(adler, slice);
+            raw_bytes = slice.len() as u64;
         }
-        if count == 0 {
-            break;
+        deflate_preview_stream_feed(&mut slot.def, slice, end_flush, &mut slot.out_buf, out)?;
+        return Ok((adler, raw_bytes));
+    }
+
+    let rows = y1 - y0;
+    let batch_rows = (MAX_PNG_BATCH_BYTES / stride.max(1)).clamp(1, 16).min(rows);
+    let need = stride * batch_rows;
+    if slot.batch.len() < need {
+        slot.batch.resize(need, 0);
+    }
+
+    let mut y = y0;
+    while y < y1 {
+        let count = (y1 - y).min(batch_rows);
+        for i in 0..count {
+            let dst = &mut slot.batch[i * stride..(i + 1) * stride];
+            source.write_row(y + i, dst);
+        }
+        let chunk = &slot.batch[..count * stride];
+        if compute_adler {
+            adler = zlib_rs::adler32::adler32(adler, chunk);
+            raw_bytes += chunk.len() as u64;
         }
         deflate_preview_stream_feed(
-            def,
-            &batch[..count * stride],
+            &mut slot.def,
+            chunk,
             zlib_rs::DeflateFlush::NoFlush,
-            &mut out_buf,
-            &mut compressed,
+            &mut slot.out_buf,
+            out,
         )?;
+        y += count;
     }
-    deflate_preview_stream_feed(
-        def,
-        &[],
-        zlib_rs::DeflateFlush::Finish,
-        &mut out_buf,
-        &mut compressed,
-    )?;
-    Ok(compressed)
+    deflate_preview_stream_feed(&mut slot.def, &[], end_flush, &mut slot.out_buf, out)?;
+    slot.trim_batch();
+    Ok((adler, raw_bytes))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn deflate_preview_raw_rgb24_rows(
-    row_rgb_len: usize,
-    rgb: &[u8],
-    deflate_slot: &mut Option<zlib_rs::Deflate>,
-) -> Result<Vec<u8>, String> {
-    let stride = 1 + row_rgb_len;
-    let batch_rows = 8usize;
-    let mut batch = vec![0u8; stride * batch_rows];
-    let def = acquire_preview_deflate(deflate_slot);
-    let mut compressed = Vec::with_capacity((rgb.len() / 12).clamp(4096, 512 * 1024));
-    let mut out_buf = [0u8; 65_536];
-
-    let mut rows_it = rgb.chunks_exact(row_rgb_len);
-    loop {
-        let mut count = 0usize;
-        for _ in 0..batch_rows {
-            let Some(row) = rows_it.next() else {
-                break;
-            };
-            let dst = &mut batch[count * stride..(count + 1) * stride];
-            dst[0] = 0; // PNG filter type 0 (None)
-            dst[1..].copy_from_slice(row);
-            count += 1;
-        }
-        if count == 0 {
-            break;
-        }
-        deflate_preview_stream_feed(
-            def,
-            &batch[..count * stride],
-            zlib_rs::DeflateFlush::NoFlush,
-            &mut out_buf,
-            &mut compressed,
-        )?;
-    }
-    deflate_preview_stream_feed(
-        def,
-        &[],
-        zlib_rs::DeflateFlush::Finish,
-        &mut out_buf,
-        &mut compressed,
-    )?;
-    Ok(compressed)
-}
-
-#[cfg(target_arch = "wasm32")]
-fn deflate_preview_gray_bytes(scanlines: &[u8]) -> Result<Vec<u8>, String> {
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity((scanlines.len() / 8).clamp(4096, 512 * 1024)),
-        flate2::Compression::fast(),
-    );
-    encoder
-        .write_all(scanlines)
-        .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
-    encoder
-        .finish()
-        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn deflate_preview_raw_gray_rows(width: usize, gray: &[u8]) -> Result<Vec<u8>, String> {
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity((gray.len() / 8).clamp(4096, 512 * 1024)),
-        flate2::Compression::fast(),
-    );
-    let mut scanline = vec![0u8; 1 + width];
-    for row in gray.chunks_exact(width) {
-        scanline[0] = 0;
-        scanline[1..].copy_from_slice(row);
-        encoder
-            .write_all(&scanline)
-            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
-    }
-    encoder
-        .finish()
-        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn deflate_preview_raw_rgb24_rows(row_rgb_len: usize, rgb: &[u8]) -> Result<Vec<u8>, String> {
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity((rgb.len() / 12).clamp(4096, 512 * 1024)),
-        flate2::Compression::fast(),
-    );
-    let mut scanline = vec![0u8; 1 + row_rgb_len];
-    for row in rgb.chunks_exact(row_rgb_len) {
-        scanline[0] = 0;
-        scanline[1..].copy_from_slice(row);
-        encoder
-            .write_all(&scanline)
-            .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
-    }
-    encoder
-        .finish()
-        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+fn default_png_parallel_workers() -> usize {
+    std::thread::available_parallelism()
+        .map(NonZeroUsize::get)
+        .unwrap_or(1)
+        .min(MAX_PNG_PARALLEL_WORKERS)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn deflate_preview_rgb_rows(
-    width: usize,
-    row_rgba_len: usize,
-    row_rgb_len: usize,
-    rgba: &[u8],
-    deflate_slot: &mut Option<zlib_rs::Deflate>,
-) -> Result<Vec<u8>, String> {
-    let stride = 1 + row_rgb_len;
-    let batch_rows = 8usize;
-    let mut batch = vec![0u8; stride * batch_rows];
-    let def = acquire_preview_deflate(deflate_slot);
-    let mut compressed = Vec::with_capacity((rgba.len() / 16).clamp(4096, 512 * 1024));
-    let mut out_buf = [0u8; 65_536];
+fn stripe_initial_capacity(stripe_raw_bytes: usize) -> usize {
+    // Power-of-two capacity >= PNG_DEFLATE_OUT_BUF_BYTES ensures every
+    // <=64 KiB append doubles cleanly to exact powers of two with a tight,
+    // provable worst-case capacity bound.
+    (stripe_raw_bytes / 10)
+        .clamp(PNG_DEFLATE_OUT_BUF_BYTES, 256 * 1024)
+        .next_power_of_two()
+}
 
-    let mut rows_it = rgba.chunks_exact(row_rgba_len);
-    loop {
-        let mut count = 0usize;
-        for _ in 0..batch_rows {
-            let Some(row) = rows_it.next() else {
-                break;
-            };
-            let dst = &mut batch[count * stride..(count + 1) * stride];
-            strip_rgba_row_to_rgb_scanline(row, width, dst);
-            count += 1;
-        }
-        if count == 0 {
-            break;
-        }
-        deflate_preview_stream_feed(
-            def,
-            &batch[..count * stride],
-            zlib_rs::DeflateFlush::NoFlush,
-            &mut out_buf,
-            &mut compressed,
-        )?;
+/// Conservative upper bound on the compressed byte length of one RFC 1951
+/// level-1 (`deflate_quick`, static Huffman) stripe with `SyncFlush`/`Finish`
+/// framing. Static Huffman encodes any byte in at most 9 bits (1.125x); using
+/// 1.25x + 128 bytes conservatively covers incompressible inputs and framing.
+#[cfg(not(target_arch = "wasm32"))]
+fn worst_case_stripe_deflate_bytes(stripe_raw_bytes: usize) -> usize {
+    stripe_raw_bytes
+        .saturating_add(stripe_raw_bytes / 4)
+        .saturating_add(128)
+}
+
+/// Provable conservative upper bound on one stripe output `Vec<u8>` capacity,
+/// including exponential doubling from [`stripe_initial_capacity`] up to
+/// [`worst_case_stripe_deflate_bytes`].
+#[cfg(not(target_arch = "wasm32"))]
+fn worst_case_stripe_vec_capacity(stripe_raw_bytes: usize) -> usize {
+    let init_cap = stripe_initial_capacity(stripe_raw_bytes);
+    let worst_len = worst_case_stripe_deflate_bytes(stripe_raw_bytes);
+    worst_len
+        .max(init_cap)
+        .checked_next_power_of_two()
+        .unwrap_or(usize::MAX)
+}
+
+/// Conservative upper bound on owned stripe and worker buffer capacities for
+/// a frame: every worker slot (`Deflate` state + `out_buf` + `batch` capacity)
+/// plus worst-case incompressible `Vec` capacities across every stripe.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn parallel_png_worst_case_bytes(
+    stride: usize,
+    height: usize,
+    stripes: usize,
+    active_workers: usize,
+) -> usize {
+    // A reused batch can retain twice the current request after Vec growth.
+    // Keep each parallel request within the normal batch size so even a
+    // growing slot fits the full retained capacity charged below.
+    if stride > MAX_PNG_BATCH_BYTES {
+        return usize::MAX;
     }
-    deflate_preview_stream_feed(
-        def,
-        &[],
-        zlib_rs::DeflateFlush::Finish,
-        &mut out_buf,
-        &mut compressed,
-    )?;
-    Ok(compressed)
+    let per_worker = PNG_DEFLATE_STATE_EST_BYTES
+        .saturating_add(PNG_DEFLATE_OUT_BUF_BYTES)
+        .saturating_add(MAX_PNG_BATCH_RETAIN_BYTES);
+    let mut total = active_workers.saturating_mul(per_worker);
+    for sid in 0..stripes {
+        let y0 = sid * height / stripes;
+        let y1 = (sid + 1) * height / stripes;
+        let stripe_raw = (y1 - y0).saturating_mul(stride);
+        total = total.saturating_add(worst_case_stripe_vec_capacity(stripe_raw));
+    }
+    total
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn plan_parallel_png_encode(
+    color_type: u8,
+    stride: usize,
+    height: usize,
+    max_workers: usize,
+) -> Option<(usize, usize)> {
+    let raw_scanline_bytes = stride.checked_mul(height)?;
+    let min_parallel_bytes = if color_type == 0 {
+        MIN_PARALLEL_GRAY_PNG_BYTES
+    } else {
+        MIN_PARALLEL_RGB_PNG_BYTES
+    };
+    let worker_budget = max_workers.min(MAX_PNG_PARALLEL_WORKERS);
+    if worker_budget < 2
+        || height < MIN_PARALLEL_PNG_ROWS
+        || raw_scanline_bytes < min_parallel_bytes
+    {
+        return None;
+    }
+    let stripes = (raw_scanline_bytes / MIN_PNG_STRIPE_BYTES)
+        .min(PNG_PARALLEL_STRIPES)
+        .min(height);
+    if stripes < 2 {
+        return None;
+    }
+    let active_workers = worker_budget.min(stripes);
+    if parallel_png_worst_case_bytes(stride, height, stripes, active_workers)
+        > MAX_PARALLEL_PNG_WORST_CASE_BYTES
+    {
+        return None;
+    }
+    Some((stripes, active_workers))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn encode_zlib_into_png(
+    source: &PngRowSource<'_>,
+    height: usize,
+    deflate: &mut PngDeflateCache,
+    max_workers: usize,
+    out: &mut Vec<u8>,
+) -> Result<(), String> {
+    let Some((stripes, active_workers)) =
+        plan_parallel_png_encode(source.color_type(), source.stride(), height, max_workers)
+    else {
+        if !deflate.parallel.is_empty() {
+            deflate.parallel.clear();
+            deflate.parallel.shrink_to_fit();
+        }
+        let slot = deflate
+            .single
+            .get_or_insert_with(|| PngDeflateSlot::new(true));
+        let res = compress_png_row_range(
+            source,
+            0,
+            height,
+            slot,
+            zlib_rs::DeflateFlush::Finish,
+            false,
+            out,
+        );
+        if res.is_err() {
+            deflate.single = None;
+        }
+        return res.map(|_| ());
+    };
+
+    deflate.single = None;
+    if deflate.parallel.len() > active_workers {
+        deflate.parallel.truncate(active_workers);
+        deflate.parallel.shrink_to_fit();
+    }
+    while deflate.parallel.len() < active_workers {
+        deflate.parallel.push(PngDeflateSlot::new(false));
+    }
+
+    let next_idx = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let stripe_outputs: Vec<Mutex<Option<Result<(Vec<u8>, u32, u64), String>>>> =
+        (0..stripes).map(|_| Mutex::new(None)).collect();
+
+    let run_worker = |slot: &mut PngDeflateSlot| {
+        loop {
+            if failed.load(Ordering::Acquire) {
+                break;
+            }
+            let sid = next_idx.fetch_add(1, Ordering::Relaxed);
+            if sid >= stripes {
+                break;
+            }
+            let y0 = sid * height / stripes;
+            let y1 = (sid + 1) * height / stripes;
+            let end_flush = if sid + 1 == stripes {
+                zlib_rs::DeflateFlush::Finish
+            } else {
+                zlib_rs::DeflateFlush::SyncFlush
+            };
+            let approx_cap = stripe_initial_capacity((y1 - y0) * source.stride());
+            let mut stripe_buf = Vec::with_capacity(approx_cap);
+            let res = compress_png_row_range(
+                source,
+                y0,
+                y1,
+                slot,
+                end_flush,
+                true,
+                &mut stripe_buf,
+            )
+            .map(|(adler, raw_len)| (stripe_buf, adler, raw_len));
+            if res.is_err() {
+                failed.store(true, Ordering::Release);
+            }
+            if let Ok(mut guard) = stripe_outputs[sid].lock() {
+                *guard = Some(res);
+            }
+        }
+    };
+
+    let (first_slot, helper_slots) = deflate.parallel[..active_workers]
+        .split_first_mut()
+        .expect("active_workers >= 2");
+    std::thread::scope(|scope| {
+        for slot in helper_slots.iter_mut() {
+            // If OS thread spawning fails (e.g. RLIMIT_NPROC), fall back cleanly:
+            // the calling thread and any spawned helpers drain every remaining stripe.
+            if std::thread::Builder::new()
+                .name("lrs-png".to_string())
+                .spawn_scoped(scope, || run_worker(slot))
+                .is_err()
+            {
+                break;
+            }
+        }
+        run_worker(first_slot);
+    });
+
+    let mut assembled = Vec::with_capacity(stripes);
+    let mut total_payload = 0usize;
+    for slot_mutex in stripe_outputs {
+        let result = match slot_mutex.into_inner() {
+            Ok(Some(res)) => res,
+            Ok(None) => Err("PNG parallel stripe missing output".to_string()),
+            Err(_) => Err("PNG parallel stripe lock poisoned".to_string()),
+        };
+        match result {
+            Ok((bytes, adler, raw_len)) => {
+                total_payload += bytes.len();
+                assembled.push((bytes, adler, raw_len));
+            }
+            Err(err) => {
+                deflate.parallel.clear();
+                deflate.parallel.shrink_to_fit();
+                return Err(err);
+            }
+        }
+    }
+
+    // Standard RFC 1950 zlib header for level=1, 32 KiB window (0x7801 % 31 == 0).
+    out.reserve_exact(2 + total_payload + 4 + 16);
+    out.extend_from_slice(&[0x78, 0x01]);
+    let mut combined_adler = 1u32;
+    for (bytes, adler, raw_len) in assembled {
+        out.extend_from_slice(&bytes);
+        combined_adler = zlib_rs::adler32::adler32_combine(combined_adler, adler, raw_len);
+    }
+    out.extend_from_slice(&combined_adler.to_be_bytes());
+    Ok(())
 }
 
 #[cfg(target_arch = "wasm32")]
-fn deflate_preview_rgb_rows(
-    width: usize,
-    row_rgba_len: usize,
-    row_rgb_len: usize,
-    rgba: &[u8],
-) -> Result<Vec<u8>, String> {
-    let mut encoder = flate2::write::ZlibEncoder::new(
-        Vec::with_capacity((rgba.len() / 16).clamp(4096, 512 * 1024)),
-        flate2::Compression::fast(),
-    );
-    let mut scanline = vec![0u8; 1 + row_rgb_len];
-    for row in rgba.chunks_exact(row_rgba_len) {
-        strip_rgba_row_to_rgb_scanline(row, width, &mut scanline);
+fn encode_zlib_into_png(
+    source: &PngRowSource<'_>,
+    height: usize,
+    _deflate: &mut PngDeflateCache,
+    _max_workers: usize,
+    out: &mut Vec<u8>,
+) -> Result<(), String> {
+    let stride = source.stride();
+    let mut encoder = flate2::write::ZlibEncoder::new(out, flate2::Compression::fast());
+    if let PngRowSource::PrebuiltGrayScanlines { data, .. } = source {
         encoder
-            .write_all(&scanline)
+            .write_all(data)
             .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+    } else {
+        let mut scanline = vec![0u8; stride];
+        for y in 0..height {
+            source.write_row(y, &mut scanline);
+            encoder
+                .write_all(&scanline)
+                .map_err(|e| format!("PNG zlib compression failed: {e}"))?;
+        }
     }
     encoder
         .finish()
-        .map_err(|e| format!("PNG zlib finalization failed: {e}"))
+        .map_err(|e| format!("PNG zlib finalization failed: {e}"))?;
+    Ok(())
 }
 
 #[inline]
@@ -1102,26 +1321,54 @@ fn try_build_gray_scanlines_from_rgb24(width: usize, height: usize, rgb: &[u8]) 
     Some(out)
 }
 
-fn finish_png_bytes(width: u32, height: u32, color_type: u8, compressed: &[u8]) -> Result<Vec<u8>, String> {
-    let mut out = Vec::with_capacity(8 + 25 + compressed.len() + 24);
+fn encode_png_from_source(
+    width: u32,
+    height: u32,
+    source: &PngRowSource<'_>,
+    deflate: &mut PngDeflateCache,
+    max_workers: usize,
+) -> Result<Vec<u8>, String> {
+    let raw_bytes = source.stride().saturating_mul(height as usize);
+    let est_idat = (raw_bytes / 10).clamp(4096, 512 * 1024);
+    let mut out = Vec::with_capacity(8 + 25 + 12 + est_idat + 12);
     out.extend_from_slice(&[137, 80, 78, 71, 13, 10, 26, 10]);
 
     let mut ihdr = [0u8; 13];
     ihdr[0..4].copy_from_slice(&width.to_be_bytes());
     ihdr[4..8].copy_from_slice(&height.to_be_bytes());
     ihdr[8] = 8; // bit depth
-    ihdr[9] = color_type; // 0 = Grayscale (exact (g,g,g) RGB), 2 = Truecolor RGB
+    ihdr[9] = source.color_type(); // 0 = Grayscale (exact (g,g,g) RGB), 2 = Truecolor RGB
     ihdr[10] = 0; // compression: deflate
     ihdr[11] = 0; // filter: adaptive
     ihdr[12] = 0; // interlace: none
     write_png_chunk(&mut out, b"IHDR", &ihdr)?;
-    write_png_chunk(&mut out, b"IDAT", compressed)?;
+
+    let idat_len_pos = out.len();
+    out.extend_from_slice(&0u32.to_be_bytes());
+    let idat_kind_pos = out.len();
+    out.extend_from_slice(b"IDAT");
+    let idat_data_pos = out.len();
+
+    encode_zlib_into_png(source, height as usize, deflate, max_workers, &mut out)?;
+
+    let idat_len = u32::try_from(out.len() - idat_data_pos).map_err(|_| {
+        format!(
+            "PNG chunk exceeds u32 length ({} bytes)",
+            out.len() - idat_data_pos
+        )
+    })?;
+    out[idat_len_pos..idat_len_pos + 4].copy_from_slice(&idat_len.to_be_bytes());
+    let crc = png_crc32(&out[idat_kind_pos..]);
+    out.extend_from_slice(&crc.to_be_bytes());
     write_png_chunk(&mut out, b"IEND", &[])?;
     Ok(out)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) struct PngDeflateCache(Option<zlib_rs::Deflate>);
+pub(super) struct PngDeflateCache {
+    single: Option<PngDeflateSlot>,
+    parallel: Vec<PngDeflateSlot>,
+}
 
 #[cfg(target_arch = "wasm32")]
 pub(super) struct PngDeflateCache;
@@ -1130,18 +1377,48 @@ impl PngDeflateCache {
     pub(super) fn new() -> Self {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            Self(None)
+            Self {
+                single: None,
+                parallel: Vec::new(),
+            }
         }
         #[cfg(target_arch = "wasm32")]
         {
             Self
         }
     }
+
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(super) fn parallel_slot_count(&self) -> usize {
+        self.parallel.len()
+    }
+
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(super) fn max_retained_batch_capacity(&self) -> usize {
+        self.single
+            .iter()
+            .chain(self.parallel.iter())
+            .map(|slot| slot.batch.capacity())
+            .max()
+            .unwrap_or(0)
+    }
 }
 
 pub(super) fn encode_preview_raster_as_png(
     raster: &PreviewRasterResult,
     deflate: &mut PngDeflateCache,
+) -> Result<Vec<u8>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let max_workers = default_png_parallel_workers();
+    #[cfg(target_arch = "wasm32")]
+    let max_workers = 1usize;
+    encode_preview_raster_as_png_with_workers(raster, deflate, max_workers)
+}
+
+pub(super) fn encode_preview_raster_as_png_with_workers(
+    raster: &PreviewRasterResult,
+    deflate: &mut PngDeflateCache,
+    max_workers: usize,
 ) -> Result<Vec<u8>, String> {
     let width = raster.width;
     let height = raster.height;
@@ -1152,7 +1429,7 @@ pub(super) fn encode_preview_raster_as_png(
         .checked_mul(height as usize)
         .ok_or_else(|| "PNG pixel count overflow".to_string())?;
 
-    let (color_type, compressed) = match &raster.compact {
+    match &raster.compact {
         Some(PreviewCompactPixels::Gray8(gray)) => {
             if gray.len() != pixel_count {
                 return Err(format!(
@@ -1160,14 +1437,11 @@ pub(super) fn encode_preview_raster_as_png(
                     gray.len()
                 ));
             }
-            #[cfg(not(target_arch = "wasm32"))]
-            let data = deflate_preview_raw_gray_rows(width as usize, gray, &mut deflate.0)?;
-            #[cfg(target_arch = "wasm32")]
-            let data = {
-                let _ = deflate;
-                deflate_preview_raw_gray_rows(width as usize, gray)?
+            let source = PngRowSource::Gray8 {
+                width: width as usize,
+                data: gray,
             };
-            (0u8, data)
+            encode_png_from_source(width, height, &source, deflate, max_workers)
         }
         Some(PreviewCompactPixels::Rgb24 {
             bytes: rgb,
@@ -1186,31 +1460,23 @@ pub(super) fn encode_preview_raster_as_png(
                 if let Some(gray_scanlines) =
                     try_build_gray_scanlines_from_rgb24(width as usize, height as usize, rgb)
                 {
-                    #[cfg(not(target_arch = "wasm32"))]
-                    let data = deflate_preview_gray_bytes(&gray_scanlines, &mut deflate.0)?;
-                    #[cfg(target_arch = "wasm32")]
-                    let data = {
-                        let _ = deflate;
-                        deflate_preview_gray_bytes(&gray_scanlines)?
+                    let source = PngRowSource::PrebuiltGrayScanlines {
+                        stride: 1 + width as usize,
+                        data: &gray_scanlines,
                     };
-                    return finish_png_bytes(width, height, 0u8, &data);
+                    return encode_png_from_source(width, height, &source, deflate, max_workers);
                 }
             }
-            let row_rgb_len = (width as usize) * 3;
-            #[cfg(not(target_arch = "wasm32"))]
-            let data = deflate_preview_raw_rgb24_rows(row_rgb_len, rgb, &mut deflate.0)?;
-            #[cfg(target_arch = "wasm32")]
-            let data = {
-                let _ = deflate;
-                deflate_preview_raw_rgb24_rows(row_rgb_len, rgb)?
+            let source = PngRowSource::Rgb24 {
+                row_rgb_len: (width as usize) * 3,
+                data: rgb,
             };
-            (2u8, data)
+            encode_png_from_source(width, height, &source, deflate, max_workers)
         }
         None => {
-            return encode_rgba_as_rgb_png_with_cache(width, height, &raster.rgba, deflate);
+            encode_rgba_as_rgb_png_with_cache(width, height, &raster.rgba, deflate, max_workers)
         }
-    };
-    finish_png_bytes(width, height, color_type, &compressed)
+    }
 }
 
 fn encode_rgba_as_rgb_png_with_cache(
@@ -1218,6 +1484,7 @@ fn encode_rgba_as_rgb_png_with_cache(
     height: u32,
     rgba: &[u8],
     deflate: &mut PngDeflateCache,
+    max_workers: usize,
 ) -> Result<Vec<u8>, String> {
     if width == 0 || height == 0 {
         return Err(format!("cannot encode empty PNG ({width}x{height})"));
@@ -1239,35 +1506,21 @@ fn encode_rgba_as_rgb_png_with_cache(
         .ok_or_else(|| "PNG row byte length overflow".to_string())?;
     let row_rgba_len = (width as usize) * 4;
 
-    let (color_type, compressed) =
-        if let Some(gray_scanlines) = try_build_gray_scanlines(width as usize, height as usize, rgba)
-        {
-            #[cfg(not(target_arch = "wasm32"))]
-            let data = deflate_preview_gray_bytes(&gray_scanlines, &mut deflate.0)?;
-            #[cfg(target_arch = "wasm32")]
-            let data = {
-                let _ = deflate;
-                deflate_preview_gray_bytes(&gray_scanlines)?
-            };
-            (0u8, data)
-        } else {
-            #[cfg(not(target_arch = "wasm32"))]
-            let data = deflate_preview_rgb_rows(
-                width as usize,
-                row_rgba_len,
-                row_rgb_len,
-                rgba,
-                &mut deflate.0,
-            )?;
-            #[cfg(target_arch = "wasm32")]
-            let data = {
-                let _ = deflate;
-                deflate_preview_rgb_rows(width as usize, row_rgba_len, row_rgb_len, rgba)?
-            };
-            (2u8, data)
+    if let Some(gray_scanlines) = try_build_gray_scanlines(width as usize, height as usize, rgba) {
+        let source = PngRowSource::PrebuiltGrayScanlines {
+            stride: 1 + width as usize,
+            data: &gray_scanlines,
         };
-
-    finish_png_bytes(width, height, color_type, &compressed)
+        encode_png_from_source(width, height, &source, deflate, max_workers)
+    } else {
+        let source = PngRowSource::RgbaToRgb {
+            width: width as usize,
+            row_rgba_len,
+            row_rgb_len,
+            data: rgba,
+        };
+        encode_png_from_source(width, height, &source, deflate, max_workers)
+    }
 }
 
 /// Encode opaque RGBA8888 pixels as a standard lossless 8-bit PNG (color type
@@ -1280,27 +1533,34 @@ pub(crate) fn encode_rgba_as_rgb_png(
     rgba: &[u8],
 ) -> Result<Vec<u8>, String> {
     let mut cache = PngDeflateCache::new();
-    encode_rgba_as_rgb_png_with_cache(width, height, rgba, &mut cache)
+    #[cfg(not(target_arch = "wasm32"))]
+    let max_workers = default_png_parallel_workers();
+    #[cfg(target_arch = "wasm32")]
+    let max_workers = 1usize;
+    encode_rgba_as_rgb_png_with_cache(width, height, rgba, &mut cache, max_workers)
+}
+
+fn png_crc32(bytes: &[u8]) -> u32 {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        zlib_rs::crc32::crc32(0, bytes)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let mut crc = flate2::Crc::new();
+        crc.update(bytes);
+        crc.sum()
+    }
 }
 
 fn write_png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) -> Result<(), String> {
     let len = u32::try_from(data.len())
         .map_err(|_| format!("PNG chunk exceeds u32 length ({} bytes)", data.len()))?;
     out.extend_from_slice(&len.to_be_bytes());
+    let kind_pos = out.len();
     out.extend_from_slice(kind);
     out.extend_from_slice(data);
-    #[cfg(not(target_arch = "wasm32"))]
-    let sum = {
-        let c = zlib_rs::crc32::crc32(0, kind);
-        zlib_rs::crc32::crc32(c, data)
-    };
-    #[cfg(target_arch = "wasm32")]
-    let sum = {
-        let mut crc = flate2::Crc::new();
-        crc.update(kind);
-        crc.update(data);
-        crc.sum()
-    };
+    let sum = png_crc32(&out[kind_pos..]);
     out.extend_from_slice(&sum.to_be_bytes());
     Ok(())
 }
@@ -1361,7 +1621,7 @@ impl Drop for TempPathGuard {
     }
 }
 
-enum PublishFrameError {
+pub(super) enum PublishFrameError {
     Output(String),
     CheckRejected,
 }
@@ -2242,9 +2502,13 @@ struct WarmDocState {
     has_end_preamble: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PublishedPreviewRecord {
-    pdf_sha256: [u8; 32],
+#[derive(Clone, Debug)]
+pub(super) struct PublishedPreviewRecord {
+    /// Weak pointer to the live cached `PreviewRasterResult` that produced the
+    /// currently published file. Only matches when `CachedPreviewRasterBackend`
+    /// already verified exact byte equality of `preview.bytes` and returned the
+    /// same `Arc`, avoiding a redundant multi-megabyte SHA-256 on every frame.
+    raster: Weak<PreviewRasterResult>,
     page_number: usize,
     dpi: u32,
     region: PreviewRasterRegion,
@@ -3695,7 +3959,7 @@ fn publish_frame(
     output_path: &Path,
     dpi: u32,
     preview: &PausedPagePreview,
-    raster: &PreviewRasterResult,
+    raster: &Arc<PreviewRasterResult>,
     raster_cache_hit: bool,
     last_published: &mut Option<PublishedPreviewRecord>,
     png_deflate: &mut PngDeflateCache,
@@ -3716,11 +3980,11 @@ fn publish_frame(
     }
 }
 
-fn publish_frame_with_check<F>(
+pub(super) fn publish_frame_with_check<F>(
     output_path: &Path,
     dpi: u32,
     preview: &PausedPagePreview,
-    raster: &PreviewRasterResult,
+    raster: &Arc<PreviewRasterResult>,
     raster_cache_hit: bool,
     last_published: &mut Option<PublishedPreviewRecord>,
     png_deflate: &mut PngDeflateCache,
@@ -3729,10 +3993,12 @@ fn publish_frame_with_check<F>(
 where
     F: FnMut() -> Result<(), ()>,
 {
-    let pdf_sha256 = crate::checkpoint::sha256(&preview.bytes);
     if raster_cache_hit {
         if let Some(prev) = last_published.as_ref() {
-            if prev.pdf_sha256 == pdf_sha256
+            if prev
+                .raster
+                .upgrade()
+                .is_some_and(|prev_raster| Arc::ptr_eq(&prev_raster, raster))
                 && prev.page_number == preview.page_number
                 && prev.dpi == dpi
                 && prev.region == raster.region
@@ -3746,7 +4012,7 @@ where
     let png = encode_preview_raster_as_png(raster, png_deflate).map_err(PublishFrameError::Output)?;
     write_file_atomic_with_check(output_path, &png, before_rename)?;
     *last_published = PublishedFileStat::capture(output_path).map(|stat| PublishedPreviewRecord {
-        pdf_sha256,
+        raster: Arc::downgrade(raster),
         page_number: preview.page_number,
         dpi,
         region: raster.region,

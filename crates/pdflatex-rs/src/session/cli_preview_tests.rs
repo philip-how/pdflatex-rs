@@ -3384,3 +3384,498 @@ fn multifile_main_input_return_nested_edits_generation_invalidation_and_recovery
 
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn cli_preview_parallel_png_matches_single_thread_and_bounds_cache() {
+    use super::cli_preview::{
+        PngDeflateCache, encode_preview_raster_as_png_with_workers,
+    };
+    use super::preview_raster::{PreviewCompactPixels, PreviewRasterRegion, PreviewRasterResult};
+
+    // Non-multiple-of-12 height and mixed white margins + dense anti-aliased / colored bands.
+    // Width=720, height=517 gives 1.12 MiB RGB (>= 1 MiB parallel threshold) and 372 KiB Gray8
+    // (< 4 MiB gray threshold, exercising single-thread fast path for 150-DPI grayscale pages).
+    let (w, h) = (720u32, 517u32);
+    let mut gray_bytes = vec![255u8; (w * h) as usize];
+    let mut color_rgb = vec![255u8; (w * h * 3) as usize];
+    let mut gray_rgb = vec![255u8; (w * h * 3) as usize];
+    let mut color_rgba = vec![255u8; (w * h * 4) as usize];
+    let mut gray_rgba = vec![255u8; (w * h * 4) as usize];
+
+    for y in 40u32..470 {
+        for x in 32u32..688 {
+            if ((x * 13 + y * 29) & 7) < 3 {
+                let g = ((x.wrapping_mul(37) ^ y.wrapping_mul(17)) & 0xFF) as u8;
+                let p = (y * w + x) as usize;
+                gray_bytes[p] = g;
+                gray_rgb[p * 3..p * 3 + 3].copy_from_slice(&[g, g, g]);
+                gray_rgba[p * 4..p * 4 + 4].copy_from_slice(&[g, g, g, 255]);
+
+                let (r, gg, b) = if (y / 48) % 3 == 1 && x > 300 {
+                    (g / 4, g / 2, 220u8.saturating_sub(g / 3))
+                } else {
+                    (g, g, g)
+                };
+                color_rgb[p * 3..p * 3 + 3].copy_from_slice(&[r, gg, b]);
+                color_rgba[p * 4..p * 4 + 4].copy_from_slice(&[r, gg, b, 255]);
+            }
+        }
+    }
+
+    let make_frame = |rgba: Vec<u8>, compact: Option<PreviewCompactPixels>| PreviewRasterResult {
+        width: w,
+        height: h,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba,
+        compact,
+    };
+
+    let cases: Vec<(&str, PreviewRasterResult, u8)> = vec![
+        (
+            "gray8",
+            make_frame(Vec::new(), Some(PreviewCompactPixels::Gray8(gray_bytes.clone()))),
+            0,
+        ),
+        (
+            "rgb24_known_color",
+            make_frame(
+                Vec::new(),
+                Some(PreviewCompactPixels::Rgb24 {
+                    bytes: color_rgb.clone(),
+                    known_non_gray: true,
+                }),
+            ),
+            2,
+        ),
+        (
+            "rgb24_scanned_gray",
+            make_frame(
+                Vec::new(),
+                Some(PreviewCompactPixels::Rgb24 {
+                    bytes: gray_rgb.clone(),
+                    known_non_gray: false,
+                }),
+            ),
+            0,
+        ),
+        (
+            "rgb24_scanned_color",
+            make_frame(
+                Vec::new(),
+                Some(PreviewCompactPixels::Rgb24 {
+                    bytes: color_rgb.clone(),
+                    known_non_gray: false,
+                }),
+            ),
+            2,
+        ),
+        ("rgba_gray", make_frame(gray_rgba.clone(), None), 0),
+        ("rgba_color", make_frame(color_rgba.clone(), None), 2),
+    ];
+
+    let mut single_cache = PngDeflateCache::new();
+    let mut par_cache = PngDeflateCache::new();
+    for (name, frame, expected_color_type) in &cases {
+        let png_1 = encode_preview_raster_as_png_with_workers(frame, &mut single_cache, 1)
+            .unwrap_or_else(|e| panic!("{name} 1T encode failed: {e}"));
+        let png_4 = encode_preview_raster_as_png_with_workers(frame, &mut par_cache, 4)
+            .unwrap_or_else(|e| panic!("{name} 4T encode failed: {e}"));
+
+        let parsed_1 =
+            crate::pdf::image::parse_image(&png_1, Some(crate::pdf::PdfImageKind::Png))
+                .expect("1T valid PNG");
+        let parsed_4 =
+            crate::pdf::image::parse_image(&png_4, Some(crate::pdf::PdfImageKind::Png))
+                .expect("4T valid PNG");
+        assert_eq!(parsed_1.png.as_ref().unwrap().color_type, *expected_color_type, "{name} 1T color_type");
+        assert_eq!(parsed_4.png.as_ref().unwrap().color_type, *expected_color_type, "{name} 4T color_type");
+
+        let (w1, h1, rgb1) = decode_rgb_png(&png_1);
+        let (w4, h4, rgb4) = decode_rgb_png(&png_4);
+        assert_eq!((w1, h1), (w, h), "{name} 1T dims");
+        assert_eq!((w4, h4), (w, h), "{name} 4T dims");
+        assert_eq!(rgb1, rgb4, "{name} decoded RGB parity mismatch");
+
+        // No size blowup: parallel sync-flush boundaries stay within 3% + 256 bytes of 1T.
+        let max_allowed = png_1.len() + (png_1.len() / 33) + 256;
+        assert!(
+            png_4.len() <= max_allowed,
+            "{name} parallel PNG size ({}) blew up vs 1T ({})",
+            png_4.len(),
+            png_1.len()
+        );
+    }
+
+    // Also exercise the parallel Gray8 path (>= 4 MiB, e.g., high-DPI grayscale preview).
+    let (hw, hh) = (2048u32, 2053u32);
+    let mut hi_gray = vec![255u8; (hw * hh) as usize];
+    for y in 100u32..1950 {
+        for x in (64u32..1984).step_by(9) {
+            hi_gray[(y * hw + x) as usize] = ((x ^ y) & 0xFF) as u8;
+        }
+    }
+    let hi_gray_frame = PreviewRasterResult {
+        width: hw,
+        height: hh,
+        dpi: 300,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Gray8(hi_gray)),
+    };
+    let hi_1 = encode_preview_raster_as_png_with_workers(&hi_gray_frame, &mut single_cache, 1)
+        .expect("hi-dpi gray 1T");
+    let hi_4 = encode_preview_raster_as_png_with_workers(&hi_gray_frame, &mut par_cache, 4)
+        .expect("hi-dpi gray 4T");
+    let (_, _, hi_rgb1) = decode_rgb_png(&hi_1);
+    let (_, _, hi_rgb4) = decode_rgb_png(&hi_4);
+    assert_eq!(hi_rgb1, hi_rgb4, "hi-dpi gray parallel parity mismatch");
+    assert!(
+        hi_4.len() <= hi_1.len() + (hi_1.len() / 33) + 256,
+        "hi-dpi gray parallel size ({}) blew up vs 1T ({})",
+        hi_4.len(),
+        hi_1.len()
+    );
+
+    // Bounded worker slots and bounded batch retention after a wide frame + error recovery.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        assert!(par_cache.parallel_slot_count() <= 4);
+        let wide_w = 100_000u32;
+        let wide_h = 4u32;
+        let wide_frame = PreviewRasterResult {
+            width: wide_w,
+            height: wide_h,
+            dpi: 150,
+            region: PreviewRasterRegion::FullPage,
+            rgba: Vec::new(),
+            compact: Some(PreviewCompactPixels::Rgb24 {
+                bytes: vec![255u8; (wide_w * wide_h * 3) as usize],
+                known_non_gray: true,
+            }),
+        };
+        let wide_png =
+            encode_preview_raster_as_png_with_workers(&wide_frame, &mut par_cache, 4).unwrap();
+        let (ww, wh, _) = decode_rgb_png(&wide_png);
+        assert_eq!((ww, wh), (wide_w, wide_h));
+        assert!(
+            par_cache.max_retained_batch_capacity() <= 256 * 1024,
+            "oversized batch buffer must be trimmed, got {}",
+            par_cache.max_retained_batch_capacity()
+        );
+
+        // Error followed by valid encode on the same cache must recover cleanly.
+        let bad_frame = PreviewRasterResult {
+            width: 100,
+            height: 100,
+            dpi: 150,
+            region: PreviewRasterRegion::FullPage,
+            rgba: Vec::new(),
+            compact: Some(PreviewCompactPixels::Gray8(vec![0u8; 10])),
+        };
+        assert!(encode_preview_raster_as_png_with_workers(&bad_frame, &mut par_cache, 4).is_err());
+        let recovered =
+            encode_preview_raster_as_png_with_workers(&cases[1].1, &mut par_cache, 4).unwrap();
+        let (_, _, rec_rgb) = decode_rgb_png(&recovered);
+        assert_eq!(rec_rgb, color_rgb);
+    }
+}
+
+#[test]
+fn cli_preview_publish_frame_skips_only_same_live_arc_and_stat() {
+    use super::cli_preview::{PngDeflateCache, PublishedPreviewRecord, publish_frame_with_check};
+    use super::preview::PausedPagePreview;
+    use super::preview_raster::{PreviewCompactPixels, PreviewRasterRegion, PreviewRasterResult};
+    use std::sync::Arc;
+
+    let dir = scratch("publish-arc-skip");
+    let out_png = dir.join("preview.png");
+    let preview = PausedPagePreview {
+        page_number: 1,
+        bytes: b"%PDF-1.4 dummy".to_vec(),
+        page_object: crate::pdf::PdfObjId(1),
+        parent_object: crate::pdf::PdfObjId(2),
+        continuity_request_epoch: None,
+        continuity_head: None,
+        continuity_generation: None,
+        viewport_size_bp: Some([612, 792]),
+        monochrome_only: true,
+        requires_tail_verification: false,
+    };
+    let raster_a = Arc::new(PreviewRasterResult {
+        width: 16,
+        height: 16,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Gray8(vec![240u8; 256])),
+    });
+    let raster_b = Arc::new(PreviewRasterResult {
+        width: 16,
+        height: 16,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Gray8(vec![200u8; 256])),
+    });
+
+    let mut last_published: Option<PublishedPreviewRecord> = None;
+    let mut cache = PngDeflateCache::new();
+
+    // 1. Initial publish writes output.
+    let wrote1 = publish_frame_with_check(
+        &out_png,
+        150,
+        &preview,
+        &raster_a,
+        false,
+        &mut last_published,
+        &mut cache,
+        || Ok(()),
+    )
+    .ok()
+    .expect("initial publish");
+    assert!(wrote1);
+    let png_a = std::fs::read(&out_png).unwrap();
+
+    // 2. Same live Arc + raster_cache_hit + unchanged file stat skips rewrite but runs check.
+    let mut check_ran = false;
+    let wrote2 = publish_frame_with_check(
+        &out_png,
+        150,
+        &preview,
+        &raster_a,
+        true,
+        &mut last_published,
+        &mut cache,
+        || {
+            check_ran = true;
+            Ok(())
+        },
+    )
+    .ok()
+    .expect("cached publish");
+    // Non-Unix builds lack a file identity witness and always republish.
+    assert_eq!(wrote2, cfg!(not(unix)));
+    assert!(check_ran);
+
+    // 3. Different Arc even with raster_cache_hit=true must re-encode and overwrite.
+    let wrote3 = publish_frame_with_check(
+        &out_png,
+        150,
+        &preview,
+        &raster_b,
+        true,
+        &mut last_published,
+        &mut cache,
+        || Ok(()),
+    )
+    .ok()
+    .expect("different arc publish");
+    assert!(wrote3);
+    let png_b = std::fs::read(&out_png).unwrap();
+    assert_ne!(png_a, png_b);
+
+    // 4. External output deletion forces rewrite even for same Arc + raster_cache_hit=true.
+    std::fs::remove_file(&out_png).unwrap();
+    let wrote4 = publish_frame_with_check(
+        &out_png,
+        150,
+        &preview,
+        &raster_b,
+        true,
+        &mut last_published,
+        &mut cache,
+        || Ok(()),
+    )
+    .ok()
+    .expect("deleted output rewrite");
+    assert!(wrote4);
+    assert_eq!(std::fs::read(&out_png).unwrap(), png_b);
+
+    // 5. Rejected before_rename preserves prior file and prior record.
+    let rejected = publish_frame_with_check(
+        &out_png,
+        150,
+        &preview,
+        &raster_a,
+        false,
+        &mut last_published,
+        &mut cache,
+        || Err(()),
+    );
+    assert!(rejected.is_err());
+    assert_eq!(std::fs::read(&out_png).unwrap(), png_b);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn cli_preview_parallel_png_memory_cap_boundaries_and_large_to_small_reuse() {
+    use super::cli_preview::{
+        PngDeflateCache, encode_preview_raster_as_png_with_workers, parallel_png_worst_case_bytes,
+        plan_parallel_png_encode,
+    };
+    use super::preview_raster::{PreviewCompactPixels, PreviewRasterRegion, PreviewRasterResult};
+
+    // Ordinary dense 150-DPI A4 and Letter RGB24 pages stay eligible for parallel encoding
+    // and strictly within the 16 MiB conservative worst-case memory cap.
+    for (label, w, h) in [
+        ("a4_150dpi", 1240usize, 1754usize),
+        ("letter_150dpi", 1275, 1650),
+        ("legal_150dpi", 1275, 2100),
+        ("worst_eligible_rgb", 1700, 1700),
+    ] {
+        let stride = 1 + w * 3;
+        let plan = plan_parallel_png_encode(2, stride, h, 4)
+            .unwrap_or_else(|| panic!("{label} ({w}x{h}) should be parallel-eligible"));
+        let worst = parallel_png_worst_case_bytes(stride, h, plan.0, plan.1);
+        assert!(
+            worst <= 16 * 1024 * 1024,
+            "{label} worst-case bytes ({worst}) exceeded 16 MiB cap"
+        );
+    }
+
+    // Oversized frames (including 1900x1900 and 4096x4096 RGB24) and huge-stride
+    // degenerate frames MUST route to the direct serial encoder before allocating
+    // any parallel slots.
+    for (label, color_type, stride, h) in [
+        // Charging just the current batch length and 300 KiB per deflater
+        // incorrectly admitted this frame after a 2300-wide RGB frame.
+        ("reused_batch_over_cap", 2u8, 1 + 5461 * 3, 614),
+        ("over_cap_1900", 2, 1 + 1900 * 3, 1900usize),
+        ("oversized_4096", 2, 1 + 4096 * 3, 4096),
+        ("huge_stride_wide", 2, 1 + 100_000 * 3, 64),
+        ("150dpi_gray_a4", 0, 1 + 1240, 1754),
+        ("single_core", 2, 1 + 1240 * 3, 1754),
+    ] {
+        let workers = if label == "single_core" { 1 } else { 4 };
+        assert!(
+            plan_parallel_png_encode(color_type, stride, h, workers).is_none(),
+            "{label} must route to direct serial encoder"
+        );
+    }
+
+    // Large (eligible incompressible) -> oversized (serial) -> small (600x600) reuse on
+    // one PngDeflateCache: verify exact RGBA parity, valid zlib, and released parallel slots!
+    let mut cache = PngDeflateCache::new();
+    let make_noise = |w: u32, h: u32, seed: u64| -> Vec<u8> {
+        let mut s = seed;
+        let len = (w as usize) * (h as usize) * 3;
+        let mut out = vec![0u8; len];
+        for chunk in out.chunks_mut(8) {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            let b = s.to_le_bytes();
+            chunk.copy_from_slice(&b[..chunk.len()]);
+        }
+        out
+    };
+
+    // 1. Eligible parallel incompressible RGB frame (1240x1754) -> uses parallel slots.
+    let eligible_rgb = make_noise(1240, 1754, 0x9e37_79b9_7f4a_7c15);
+    let eligible_frame = PreviewRasterResult {
+        width: 1240,
+        height: 1754,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Rgb24 {
+            bytes: eligible_rgb.clone(),
+            known_non_gray: true,
+        }),
+    };
+    let png_par = encode_preview_raster_as_png_with_workers(&eligible_frame, &mut cache, 4)
+        .expect("eligible parallel incompressible encode");
+    assert!(cache.parallel_slot_count() > 0);
+    let (ew, eh, edec) = decode_rgb_png(&png_par);
+    assert_eq!((ew, eh), (1240, 1754));
+    assert_eq!(edec, eligible_rgb);
+
+    // 2. Oversized incompressible RGB frame (1900x1900 > 16 MiB worst-case cap) ->
+    //    must route to direct serial encoder and release all parallel slots!
+    let oversized_rgb = make_noise(1900, 1900, 0xdead_beef_cafe_babe);
+    let oversized_frame = PreviewRasterResult {
+        width: 1900,
+        height: 1900,
+        dpi: 300,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Rgb24 {
+            bytes: oversized_rgb.clone(),
+            known_non_gray: true,
+        }),
+    };
+    let png_over = encode_preview_raster_as_png_with_workers(&oversized_frame, &mut cache, 4)
+        .expect("oversized serial fallback encode");
+    assert_eq!(
+        cache.parallel_slot_count(),
+        0,
+        "oversized frame must release parallel slots and use direct serial encoder"
+    );
+    let (ow, oh, odec) = decode_rgb_png(&png_over);
+    assert_eq!((ow, oh), (1900, 1900));
+    assert_eq!(odec, oversized_rgb);
+
+    // 3. Re-enter parallel on eligible frame, then downsize to small 600x600 Gray8
+    //    (matching a small text page) and small 400x400 RGB24 (< 1 MiB): both must
+    //    route to serial and release all parallel slots cleanly!
+    let _ = encode_preview_raster_as_png_with_workers(&eligible_frame, &mut cache, 4)
+        .expect("re-enter parallel");
+    assert!(cache.parallel_slot_count() > 0);
+
+    let small_gray: Vec<u8> = make_noise(600, 600, 0x1234_5678_9abc_def0)
+        .into_iter()
+        .step_by(3)
+        .collect();
+    let small_gray_frame = PreviewRasterResult {
+        width: 600,
+        height: 600,
+        dpi: 600,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Gray8(small_gray.clone())),
+    };
+    let png_small_gray =
+        encode_preview_raster_as_png_with_workers(&small_gray_frame, &mut cache, 4)
+            .expect("small 600x600 gray frame after parallel");
+    assert_eq!(
+        cache.parallel_slot_count(),
+        0,
+        "downsizing to small 600x600 gray frame must release parallel slots"
+    );
+    let (sgw, sgh, sgdec) = decode_rgb_png(&png_small_gray);
+    assert_eq!((sgw, sgh), (600, 600));
+    let expected_sg: Vec<u8> = small_gray.iter().flat_map(|&g| [g, g, g]).collect();
+    assert_eq!(sgdec, expected_sg);
+
+    let _ = encode_preview_raster_as_png_with_workers(&eligible_frame, &mut cache, 4)
+        .expect("re-enter parallel before small RGB");
+    assert!(cache.parallel_slot_count() > 0);
+
+    let small_rgb = make_noise(400, 400, 0xfeed_face_0123_4567);
+    let small_rgb_frame = PreviewRasterResult {
+        width: 400,
+        height: 400,
+        dpi: 150,
+        region: PreviewRasterRegion::FullPage,
+        rgba: Vec::new(),
+        compact: Some(PreviewCompactPixels::Rgb24 {
+            bytes: small_rgb.clone(),
+            known_non_gray: true,
+        }),
+    };
+    let png_small_rgb =
+        encode_preview_raster_as_png_with_workers(&small_rgb_frame, &mut cache, 4)
+            .expect("small 400x400 rgb frame after parallel");
+    assert_eq!(
+        cache.parallel_slot_count(),
+        0,
+        "downsizing to small RGB frame must release parallel slots"
+    );
+    let (sw, sh, sdec) = decode_rgb_png(&png_small_rgb);
+    assert_eq!((sw, sh), (400, 400));
+    assert_eq!(sdec, small_rgb);
+}
