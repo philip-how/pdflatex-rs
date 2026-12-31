@@ -922,6 +922,7 @@ pub(crate) struct PendingRetainedRefresh<'pool> {
     branch_token: BranchToken,
     plan: RetainedRefreshPlan,
     preamble_captured: bool,
+    pre_captured_pages: Vec<i32>,
 }
 
 impl<'pool> PendingRetainedRefresh<'pool> {
@@ -998,18 +999,23 @@ impl<'pool> PendingRetainedRefresh<'pool> {
         require_clean_exit: bool,
         mut before_commit: Option<&mut dyn FnMut(&CompileAttempt)>,
     ) -> CleanTailFinish {
-        let mut stage_guard = ActiveStageGuard::new(
+        let mut stage_guard = Some(ActiveStageGuard::new(
             self.pool.take().expect("pending refresh active"),
             self.branch_token.clone(),
-        );
+        ));
+        let mut staged_already_cancelled = false;
         let mut owner = self.owner.take().expect("pending refresh active");
         let plan = self.plan.clone();
         let preamble_captured = self.preamble_captured;
-        let mut captured_pages = Vec::new();
+        let mut captured_pages = self.pre_captured_pages.clone();
         let mut skipped_capture_pages = Vec::new();
         let mut timings = RetainedRefreshFinishTimings::default();
 
         for &requested_target in plan.capture_pages() {
+            if stage_guard.is_none() {
+                skipped_capture_pages.push(requested_target.get());
+                continue;
+            }
             if owner.phase() != AttemptPhase::Paused {
                 skipped_capture_pages.push(requested_target.get());
                 continue;
@@ -1028,8 +1034,30 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     continue;
                 }
                 let t_cap = Instant::now();
-                if let Err(error) = stage_guard.pool_mut().capture_staged(&mut owner) {
-                    let staged_cancelled = stage_guard.cancel();
+                let cap_res = stage_guard
+                    .as_mut()
+                    .expect("checked stage_guard.is_some()")
+                    .pool_mut()
+                    .capture_staged(&mut owner);
+                if let Err(error) = cap_res {
+                    if require_clean_exit {
+                        if matches!(
+                            error,
+                            StageError::Capacity
+                                | StageError::Duplicate
+                                | StageError::Snapshot(_)
+                        ) {
+                            skipped_capture_pages.push(requested_target.get());
+                            continue;
+                        }
+                        staged_already_cancelled =
+                            stage_guard.take().is_some_and(ActiveStageGuard::cancel);
+                        skipped_capture_pages.push(requested_target.get());
+                        continue;
+                    }
+                    let staged_cancelled = stage_guard
+                        .take()
+                        .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                     let status = owner.discard();
                     return CleanTailFinish::Disposition(RetainedRefreshDisposition::StageFailed {
                         stage: RetainedRefreshStagePoint::LaterCapture {
@@ -1063,8 +1091,30 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                         continue;
                     }
                     let t_cap = Instant::now();
-                    if let Err(error) = stage_guard.pool_mut().capture_staged(&mut owner) {
-                        let staged_cancelled = stage_guard.cancel();
+                    let cap_res = stage_guard
+                        .as_mut()
+                        .expect("checked stage_guard.is_some()")
+                        .pool_mut()
+                        .capture_staged(&mut owner);
+                    if let Err(error) = cap_res {
+                        if require_clean_exit {
+                            if matches!(
+                                error,
+                                StageError::Capacity
+                                    | StageError::Duplicate
+                                    | StageError::Snapshot(_)
+                            ) {
+                                skipped_capture_pages.push(requested_target.get());
+                                continue;
+                            }
+                            staged_already_cancelled =
+                                stage_guard.take().is_some_and(ActiveStageGuard::cancel);
+                            skipped_capture_pages.push(requested_target.get());
+                            continue;
+                        }
+                        let staged_cancelled = stage_guard
+                            .take()
+                            .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                         let status = owner.discard();
                         return CleanTailFinish::Disposition(
                             RetainedRefreshDisposition::StageFailed {
@@ -1089,7 +1139,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     skipped_capture_pages.push(requested_target.get());
                 }
                 Err(error) => {
-                    let staged_cancelled = stage_guard.cancel();
+                    let staged_cancelled = stage_guard
+                        .take()
+                        .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                     let status = owner.discard();
                     return CleanTailFinish::Disposition(
                         RetainedRefreshDisposition::ContinueFailed {
@@ -1114,7 +1166,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             let finish_res = owner.try_continue();
             timings.continue_tail += t_cont.elapsed();
             if let Err(error) = finish_res {
-                let staged_cancelled = stage_guard.cancel();
+                let staged_cancelled = stage_guard
+                    .take()
+                    .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                 let status = owner.discard();
                 return CleanTailFinish::Disposition(RetainedRefreshDisposition::ContinueFailed {
                     error: RetainedRefreshContinueError::Finish(error),
@@ -1136,7 +1190,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
         if require_clean_exit
             && (status_before_commit.exit_failure || owner.phase() == AttemptPhase::Fatal)
         {
-            let staged_cancelled = stage_guard.cancel();
+            let staged_cancelled = stage_guard
+                .take()
+                .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
             let status = owner.discard();
             return CleanTailFinish::TexError {
                 status,
@@ -1148,7 +1204,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
         if require_clean_exit {
             if let Some(reason) = owner.completed_preview_semantics_error() {
                 let reason = reason.to_string();
-                let staged_cancelled = stage_guard.cancel();
+                let staged_cancelled = stage_guard
+                    .take()
+                    .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                 let status = owner.discard();
                 return CleanTailFinish::PreviewSemanticsUnsafe {
                     reason,
@@ -1163,7 +1221,9 @@ impl<'pool> PendingRetainedRefresh<'pool> {
         let committed = match owner.commit() {
             Ok(committed) => committed,
             Err(error) => {
-                let staged_cancelled = stage_guard.cancel();
+                let staged_cancelled = stage_guard
+                    .take()
+                    .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
                 return CleanTailFinish::Disposition(RetainedRefreshDisposition::CommitFailed {
                     error,
                     status: status_before_commit,
@@ -1177,11 +1237,30 @@ impl<'pool> PendingRetainedRefresh<'pool> {
         };
         timings.commit = t_commit.elapsed();
 
+        if require_clean_exit && (stage_guard.is_none() || captured_pages.is_empty()) {
+            let staged_cancelled = stage_guard
+                .take()
+                .map_or(staged_already_cancelled, ActiveStageGuard::cancel);
+            return CleanTailFinish::Disposition(
+                RetainedRefreshDisposition::CommittedNotPromoted {
+                    committed,
+                    terminal_bytes,
+                    promote_error: PromoteError::Empty,
+                    staged_cancelled,
+                    preamble_captured,
+                    captured_pages,
+                    skipped_capture_pages,
+                    timings,
+                },
+            );
+        }
+
         let t_promote = Instant::now();
-        let promoted_generation = match stage_guard.pool_mut().promote_staged(session, &committed) {
+        let mut active_guard = stage_guard.take().expect("active stage guard for promote");
+        let promoted_generation = match active_guard.pool_mut().promote_staged(session, &committed) {
             Ok(generation) => generation,
             Err(promote_error) => {
-                let staged_cancelled = stage_guard.cancel();
+                let staged_cancelled = active_guard.cancel();
                 return CleanTailFinish::Disposition(
                     RetainedRefreshDisposition::CommittedNotPromoted {
                         committed,
@@ -1197,7 +1276,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
             }
         };
         timings.promote = t_promote.elapsed();
-        stage_guard.disarm();
+        active_guard.disarm();
 
         CleanTailFinish::Disposition(RetainedRefreshDisposition::Promoted {
             committed,
@@ -1410,6 +1489,7 @@ pub(crate) fn preview_page_from_retention_with_refresh<'pool>(
             branch_token,
             plan,
             preamble_captured,
+            pre_captured_pages: Vec::new(),
         },
     })
 }
@@ -1536,6 +1616,7 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
 
     let mut stage_guard: Option<ActiveStageGuard<'pool>> = None;
     let mut preamble_captured = false;
+    let mut pre_captured_pages = Vec::new();
     if should_stage {
         if let Err(error) = pool.begin_staged(session, &owner) {
             owner.discard();
@@ -1628,20 +1709,29 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                         let cap_res = stage_guard
                             .as_mut()
                             .map(|guard| guard.pool_mut().capture_staged(&mut owner));
-                        if let Some(Err(error)) = cap_res {
-                            if !matches!(error, StageError::Capacity | StageError::Duplicate) {
+                        match cap_res {
+                            Some(Ok(())) => {
+                                pre_captured_pages.push(status.pages);
+                            }
+                            Some(Err(
+                                StageError::Capacity
+                                | StageError::Duplicate
+                                | StageError::Snapshot(_),
+                            )) => {
+                                // Best-effort pre-target capture: when TeX pauses inside an
+                                // `\input` file or without an unread suffix, keep the live
+                                // paused `owner` and continue directly to `target_page`
+                                // instead of discarding pages 1..pre_target and restarting
+                                // from EndPreamble.
+                            }
+                            Some(Err(_)) => {
                                 if let Some(guard) = stage_guard.take() {
                                     let _ = guard.cancel();
                                 }
-                                owner.discard();
-                                return Err(CachedRetainedPreviewError::Stage {
-                                    stage: RetainedRefreshStagePoint::LaterCapture {
-                                        requested_page: pre_target.get(),
-                                        actual_pages: status.pages,
-                                    },
-                                    error,
-                                });
+                                preamble_captured = false;
+                                pre_captured_pages.clear();
                             }
+                            None => {}
                         }
                     } else if status.pages > target_page.get() {
                         if let Some(guard) = stage_guard.take() {
@@ -1800,6 +1890,7 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                 branch_token,
                 plan: refresh_plan.expect("stage_guard requires refresh_plan"),
                 preamble_captured,
+                pre_captured_pages,
             })
         }
         None => CachedRetainedPreviewTail::Owner(owner),

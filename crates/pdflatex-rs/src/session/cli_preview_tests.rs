@@ -3035,3 +3035,177 @@ fn cli_preview_watch_new_local_scalar_probe_mid_render_race_recovers_in_both_mod
         }
     }
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn complete_watch_endpreamble_best_effort_staging_avoids_retry_and_no_unread_suffix_failure() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("complete-watch-endpreamble-best-effort");
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    // 1. Multi-file \input document spanning pages 1..2, previewing page 2:
+    //    both p1 (pre_target) and p2 (target_page) pause inside body.tex
+    //    (MalformedMainPrefix). Complete watch must finish in one pass from
+    //    EndPreamble without discarding owner or promoting [EndPreamble] alone,
+    //    match clean oracle byte-for-byte, and still fail closed on concurrent edits.
+    {
+        let doc_dir = root.join("multifile_doc");
+        let out_dir = root.join("multifile_out");
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        std::fs::write(
+            doc_dir.join("body.tex"),
+            "Body page one.\n\\clearpage\nBody page two.\n",
+        )
+        .unwrap();
+        let make_main = |tail: &str| {
+            format!(
+                "\\documentclass{{article}}\n\\begin{{document}}\nLead line.\n\\input{{body}}\n{tail}\n\\end{{document}}\n"
+            )
+        };
+        std::fs::write(doc_dir.join("main.tex"), make_main("Initial tail.")).unwrap();
+        // Prime .aux so fresh watch captures EndPreamble.
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, worker_bin.as_deref());
+        let _ = prime.render_revision().expect("prime multifile");
+        drop(prime);
+
+        let out_png = out_dir.join("p2.png");
+        let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 2, 120, worker_bin.as_deref());
+        let r0 = runner.render_revision().expect("fresh multifile");
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        assert_eq!(runner.pool_len(), 1, "only EndPreamble is snapshotable");
+
+        std::fs::write(doc_dir.join("main.tex"), make_main("Edited tail A.")).unwrap();
+        let r1 = runner.render_revision().expect("warm multifile edit");
+        assert_eq!(r1.mode, PreviewMode::Fast);
+        assert_eq!(r1.checkpoint_pages, Some(0));
+        assert_eq!(r1.pool_generation, Some(0));
+        assert_eq!(runner.pool_len(), 1);
+        let oracle = run_clean_oracle(&format, &doc_dir, &root, "mf-oracle-1");
+        assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), oracle.published["main.aux"]);
+        let oracle_rgb = oracle_full_page_rgb(&oracle.pdf_bytes, 2, 120, &root.join("mf-o1.pdf"));
+        assert_png_matches_oracle(&out_png, &oracle_rgb, using_warm_worker, "multifile edit");
+        let committed_p2 = oracle_full_page_rgb(
+            &std::fs::read(doc_dir.join("main.pdf")).unwrap(),
+            2,
+            120,
+            &root.join("mf-c1.pdf"),
+        );
+        assert_eq!(committed_p2, oracle_rgb, "committed PDF page 2 must match oracle");
+
+        // Concurrent edit before tail commit must still fail closed and preserve prior outputs.
+        let png_before = std::fs::read(&out_png).unwrap();
+        let pdf_before = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        std::fs::write(doc_dir.join("main.tex"), make_main("Edited tail B.")).unwrap();
+        let main_hook = doc_dir.join("main.tex");
+        let stale_body = make_main("Concurrent tail C.");
+        runner.set_on_after_raster_before_tail(Some(Box::new(move || {
+            std::fs::write(&main_hook, &stale_body).unwrap();
+        })));
+        match runner.render_revision() {
+            Err(PreviewRunError::TailCommit(_)) => {}
+            other => panic!("expected TailCommit refusal on concurrent edit, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(&out_png).unwrap(), png_before);
+        assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_before);
+    }
+
+    // 2. Two-page single-file document previewing the last page (page 2):
+    //    p2 has NoUnreadSuffix, while EndPreamble and p1 are snapshotable.
+    //    An early edit on page 1 must NOT fail with TailCommit(NoUnreadSuffix);
+    //    it must promote [EndPreamble, p1] to gen=1 so follow-up page-2 edits
+    //    resume from p1 (gen=1).
+    {
+        let doc_dir = root.join("lastpage_doc");
+        let out_dir = root.join("lastpage_out");
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let make_doc = |p1: &str, p2: &str| {
+            format!(
+                "\\documentclass{{article}}\n\\begin{{document}}\nLead line.\n\n{p1}\n\\clearpage\n{p2}\n\\end{{document}}\n"
+            )
+        };
+        std::fs::write(doc_dir.join("main.tex"), make_doc("Page one v0.", "Page two v0.")).unwrap();
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, worker_bin.as_deref());
+        let _ = prime.render_revision().expect("prime lastpage");
+        drop(prime);
+
+        let out_png = out_dir.join("p2.png");
+        let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 2, 120, worker_bin.as_deref());
+        let r0 = runner.render_revision().expect("fresh lastpage");
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        assert_eq!(runner.pool_len(), 2, "expected [EndPreamble, p1]");
+
+        // Edit page 1 -> selects EndPreamble, captures p1, skips p2 (NoUnreadSuffix), promotes gen=1!
+        std::fs::write(doc_dir.join("main.tex"), make_doc("Page one v1.", "Page two v0.")).unwrap();
+        let r1 = runner.render_revision().expect("early edit on last-page preview");
+        assert_eq!(r1.mode, PreviewMode::FastRefresh);
+        assert_eq!(r1.checkpoint_pages, Some(0));
+        assert_eq!(r1.pool_generation, Some(1));
+        assert_eq!(runner.pool_generation(), Some(1));
+        let oracle1 = run_clean_oracle(&format, &doc_dir, &root, "lp-oracle-1");
+        assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), oracle1.published["main.aux"]);
+        let oracle1_rgb = oracle_full_page_rgb(&oracle1.pdf_bytes, 2, 120, &root.join("lp-o1.pdf"));
+        assert_png_matches_oracle(&out_png, &oracle1_rgb, using_warm_worker, "lastpage early edit");
+        let committed1_p1 = oracle_full_page_rgb(
+            &std::fs::read(doc_dir.join("main.pdf")).unwrap(),
+            1,
+            120,
+            &root.join("lp-c1-p1.pdf"),
+        );
+        let oracle1_p1 = oracle_full_page_rgb(&oracle1.pdf_bytes, 1, 120, &root.join("lp-o1-p1.pdf"));
+        assert_eq!(committed1_p1, oracle1_p1, "committed PDF page 1 must match oracle");
+
+        // Follow-up edit on page 2 -> must hit refreshed p1 checkpoint at gen=1!
+        std::fs::write(doc_dir.join("main.tex"), make_doc("Page one v1.", "Page two v2.")).unwrap();
+        let r2 = runner.render_revision().expect("page-2 edit after gen=1 refresh");
+        assert_eq!(r2.mode, PreviewMode::Fast);
+        assert_eq!(r2.checkpoint_pages, Some(1));
+        assert_eq!(r2.pool_generation, Some(1));
+        let oracle2 = run_clean_oracle(&format, &doc_dir, &root, "lp-oracle-2");
+        assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), oracle2.published["main.aux"]);
+        let oracle2_rgb = oracle_full_page_rgb(&oracle2.pdf_bytes, 2, 120, &root.join("lp-o2.pdf"));
+        assert_png_matches_oracle(&out_png, &oracle2_rgb, using_warm_worker, "lastpage p2 gen1");
+    }
+
+    // 3. Single-page LaTeX document edited after line 1 (hits EndPreamble; p1 has NoUnreadSuffix):
+    //    must commit cleanly with exact parity instead of failing with TailCommit(NoUnreadSuffix).
+    {
+        let doc_dir = root.join("onepage_doc");
+        let out_dir = root.join("onepage_out");
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        let make_one = |line2: &str| {
+            format!(
+                "\\documentclass{{article}}\n\\begin{{document}}\nFirst line.\n\n{line2}\n\\end{{document}}\n"
+            )
+        };
+        std::fs::write(doc_dir.join("main.tex"), make_one("Second line v0.")).unwrap();
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 1, 120, worker_bin.as_deref());
+        let _ = prime.render_revision().expect("prime onepage");
+        drop(prime);
+
+        let out_png = out_dir.join("p1.png");
+        let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 1, 120, worker_bin.as_deref());
+        let r0 = runner.render_revision().expect("fresh onepage");
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+
+        std::fs::write(doc_dir.join("main.tex"), make_one("Second line v1.")).unwrap();
+        let r1 = runner.render_revision().expect("warm edit on 1-page doc");
+        assert_eq!(r1.mode, PreviewMode::Fast);
+        assert_eq!(r1.checkpoint_pages, Some(0));
+        assert_eq!(r1.pool_generation, Some(0));
+        let oracle = run_clean_oracle(&format, &doc_dir, &root, "op-oracle-1");
+        assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), oracle.published["main.aux"]);
+        let oracle_rgb = oracle_full_page_rgb(&oracle.pdf_bytes, 1, 120, &root.join("op-o1.pdf"));
+        assert_png_matches_oracle(&out_png, &oracle_rgb, using_warm_worker, "onepage edit");
+    }
+
+    let _ = std::fs::remove_dir_all(&root);
+}
