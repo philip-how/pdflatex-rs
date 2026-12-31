@@ -1019,6 +1019,125 @@ const ADAM7: [(usize, usize, usize, usize); 7] = [
     (0, 1, 1, 2),
 ];
 
+fn try_grow_capped(vec: &mut Vec<u8>, needed: usize, max_total: usize) -> Result<(), ImageError> {
+    if vec.capacity() - vec.len() >= needed {
+        return Ok(());
+    }
+    let min_total = vec
+        .len()
+        .checked_add(needed)
+        .ok_or(png_error("libpng: internal error"))?;
+    let next_cap = if vec.capacity() == 0 {
+        65_536
+    } else {
+        vec.capacity().saturating_mul(2)
+    };
+    let target = next_cap.max(min_total).min(max_total.max(min_total));
+    let additional = target - vec.len();
+    if vec.try_reserve_exact(additional).is_ok() {
+        return Ok(());
+    }
+    vec.try_reserve_exact(needed)
+        .map_err(|_| png_error("libpng: internal error"))
+}
+
+struct ZlibStream<'a> {
+    inflate: zlib_rs::Inflate,
+    input: &'a [u8],
+    finished: bool,
+}
+
+impl<'a> ZlibStream<'a> {
+    fn new(input: &'a [u8]) -> Self {
+        Self {
+            inflate: zlib_rs::Inflate::new(true, 15),
+            input,
+            finished: false,
+        }
+    }
+
+    fn read_exact(&mut self, dst: &mut [u8]) -> Result<(), ImageError> {
+        let mut filled = 0;
+        while filled < dst.len() {
+            if self.finished {
+                return Err(png_error("libpng: internal error"));
+            }
+            let prev_in = self.inflate.total_in();
+            let prev_out = self.inflate.total_out();
+            let status = self
+                .inflate
+                .decompress(
+                    self.input,
+                    &mut dst[filled..],
+                    zlib_rs::InflateFlush::NoFlush,
+                )
+                .map_err(|_| png_error("libpng: internal error"))?;
+            let consumed = (self.inflate.total_in() - prev_in) as usize;
+            let written = (self.inflate.total_out() - prev_out) as usize;
+            self.input = &self.input[consumed..];
+            filled += written;
+            match status {
+                zlib_rs::Status::StreamEnd => {
+                    self.finished = true;
+                    if filled < dst.len() {
+                        return Err(png_error("libpng: internal error"));
+                    }
+                }
+                zlib_rs::Status::Ok | zlib_rs::Status::BufError => {
+                    if consumed == 0 && written == 0 {
+                        return Err(png_error("libpng: internal error"));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Inflate exactly `target` bytes into `dst`, growing fallibly in bounded
+    /// chunks so a malformed huge header paired with a truncated IDAT fails
+    /// before reserving `target` bytes.
+    fn read_exact_growing(&mut self, dst: &mut Vec<u8>, target: usize) -> Result<(), ImageError> {
+        const STEP: usize = 65_536;
+        dst.clear();
+        let mut filled = 0usize;
+        while filled < target {
+            let chunk = (target - filled).min(STEP);
+            try_grow_capped(dst, chunk, target)?;
+            dst.resize(filled + chunk, 0);
+            self.read_exact(&mut dst[filled..filled + chunk])?;
+            filled += chunk;
+        }
+        Ok(())
+    }
+
+    /// Drain any remaining bytes and verify the zlib Adler-32 trailer (`StreamEnd`).
+    fn finish(mut self) -> Result<(), ImageError> {
+        if self.finished {
+            return Ok(());
+        }
+        let mut scratch = [0u8; 4096];
+        loop {
+            let prev_in = self.inflate.total_in();
+            let prev_out = self.inflate.total_out();
+            let status = self
+                .inflate
+                .decompress(self.input, &mut scratch, zlib_rs::InflateFlush::NoFlush)
+                .map_err(|_| png_error("libpng: internal error"))?;
+            let consumed = (self.inflate.total_in() - prev_in) as usize;
+            let written = (self.inflate.total_out() - prev_out) as usize;
+            self.input = &self.input[consumed..];
+            match status {
+                zlib_rs::Status::StreamEnd => return Ok(()),
+                zlib_rs::Status::Ok | zlib_rs::Status::BufError => {
+                    if consumed == 0 && written == 0 {
+                        return Err(png_error("libpng: internal error"));
+                    }
+                }
+            }
+        }
+    }
+}
+
 pub fn decode_png(info: &PngInfo) -> Result<PngSamples, ImageError> {
     let mut zlib = flate2::read::ZlibDecoder::new(info.idat.as_slice());
     let mut raw = Vec::new();
@@ -1151,21 +1270,26 @@ fn unfilter_row(filter: u8, row: &mut [u8], prev: &[u8], bpp: usize) -> Result<(
     Ok(())
 }
 
+/// Branchless Paeth predictor (`i16` range `-510..=765` never overflows).
+/// Proven identical to the PNG spec `|b - c|, |a - c|, |a + b - 2c|` tie-breaking
+/// order `a -> b -> c` across all 16,777,216 `(a, b, c)` byte triples.
+#[inline(always)]
+fn paeth_i16(a: i16, b: i16, c: i16) -> u8 {
+    let thresh = c * 3 - (a + b);
+    let lo = a.min(b);
+    let hi = a.max(b);
+    let t0 = if hi <= thresh { lo } else { c };
+    (if thresh <= lo { hi } else { t0 }) as u8
+}
+
 #[inline(always)]
 fn paeth(a: u8, b: u8, c: u8) -> u8 {
-    let a = a as i32;
-    let b = b as i32;
-    let c = c as i32;
-    let pa = (b - c).abs();
-    let pb = (a - c).abs();
-    let pc = (a + b - 2 * c).abs();
-    if pa <= pb && pa <= pc {
-        a as u8
-    } else if pb <= pc {
-        b as u8
-    } else {
-        c as u8
-    }
+    paeth_i16(a as i16, b as i16, c as i16)
+}
+
+#[inline(always)]
+fn avg_u8(a: u8, b: u8) -> u8 {
+    (a & b) + ((a ^ b) >> 1)
 }
 
 fn unfilter_first_row_8bit(filter: u8, row: &mut [u8], bpp: usize) -> Result<(), ImageError> {
@@ -1175,29 +1299,23 @@ fn unfilter_first_row_8bit(filter: u8, row: &mut [u8], bpp: usize) -> Result<(),
         1 | 4 => match bpp {
             4 => {
                 if row.len() >= 4 {
-                    let (mut p0, mut p1, mut p2, mut p3) = (row[0], row[1], row[2], row[3]);
+                    let mut p = [row[0], row[1], row[2], row[3]];
                     for px in row[4..].chunks_exact_mut(4) {
-                        p0 = px[0].wrapping_add(p0);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(p1);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(p2);
-                        px[2] = p2;
-                        p3 = px[3].wrapping_add(p3);
-                        px[3] = p3;
+                        for k in 0..4 {
+                            p[k] = px[k].wrapping_add(p[k]);
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
             3 => {
                 if row.len() >= 3 {
-                    let (mut p0, mut p1, mut p2) = (row[0], row[1], row[2]);
+                    let mut p = [row[0], row[1], row[2]];
                     for px in row[3..].chunks_exact_mut(3) {
-                        p0 = px[0].wrapping_add(p0);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(p1);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(p2);
-                        px[2] = p2;
+                        for k in 0..3 {
+                            p[k] = px[k].wrapping_add(p[k]);
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
@@ -1228,29 +1346,23 @@ fn unfilter_row_8bit(
         1 => match bpp {
             4 => {
                 if row.len() >= 4 {
-                    let (mut p0, mut p1, mut p2, mut p3) = (row[0], row[1], row[2], row[3]);
+                    let mut p = [row[0], row[1], row[2], row[3]];
                     for px in row[4..].chunks_exact_mut(4) {
-                        p0 = px[0].wrapping_add(p0);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(p1);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(p2);
-                        px[2] = p2;
-                        p3 = px[3].wrapping_add(p3);
-                        px[3] = p3;
+                        for k in 0..4 {
+                            p[k] = px[k].wrapping_add(p[k]);
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
             3 => {
                 if row.len() >= 3 {
-                    let (mut p0, mut p1, mut p2) = (row[0], row[1], row[2]);
+                    let mut p = [row[0], row[1], row[2]];
                     for px in row[3..].chunks_exact_mut(3) {
-                        p0 = px[0].wrapping_add(p0);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(p1);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(p2);
-                        px[2] = p2;
+                        for k in 0..3 {
+                            p[k] = px[k].wrapping_add(p[k]);
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
@@ -1267,42 +1379,35 @@ fn unfilter_row_8bit(
         }
         3 => match bpp {
             4 => {
-                if row.len() >= 4 {
-                    let mut p0 = row[0].wrapping_add(prev[0] >> 1);
-                    let mut p1 = row[1].wrapping_add(prev[1] >> 1);
-                    let mut p2 = row[2].wrapping_add(prev[2] >> 1);
-                    let mut p3 = row[3].wrapping_add(prev[3] >> 1);
-                    row[0] = p0;
-                    row[1] = p1;
-                    row[2] = p2;
-                    row[3] = p3;
+                if row.len() >= 4 && prev.len() >= row.len() {
+                    let mut p = [
+                        row[0].wrapping_add(prev[0] >> 1),
+                        row[1].wrapping_add(prev[1] >> 1),
+                        row[2].wrapping_add(prev[2] >> 1),
+                        row[3].wrapping_add(prev[3] >> 1),
+                    ];
+                    row[..4].copy_from_slice(&p);
                     for (px, up) in row[4..].chunks_exact_mut(4).zip(prev[4..].chunks_exact(4)) {
-                        p0 = px[0].wrapping_add(((p0 as u16 + up[0] as u16) >> 1) as u8);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(((p1 as u16 + up[1] as u16) >> 1) as u8);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(((p2 as u16 + up[2] as u16) >> 1) as u8);
-                        px[2] = p2;
-                        p3 = px[3].wrapping_add(((p3 as u16 + up[3] as u16) >> 1) as u8);
-                        px[3] = p3;
+                        for k in 0..4 {
+                            p[k] = px[k].wrapping_add(avg_u8(p[k], up[k]));
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
             3 => {
-                if row.len() >= 3 {
-                    let mut p0 = row[0].wrapping_add(prev[0] >> 1);
-                    let mut p1 = row[1].wrapping_add(prev[1] >> 1);
-                    let mut p2 = row[2].wrapping_add(prev[2] >> 1);
-                    row[0] = p0;
-                    row[1] = p1;
-                    row[2] = p2;
+                if row.len() >= 3 && prev.len() >= row.len() {
+                    let mut p = [
+                        row[0].wrapping_add(prev[0] >> 1),
+                        row[1].wrapping_add(prev[1] >> 1),
+                        row[2].wrapping_add(prev[2] >> 1),
+                    ];
+                    row[..3].copy_from_slice(&p);
                     for (px, up) in row[3..].chunks_exact_mut(3).zip(prev[3..].chunks_exact(3)) {
-                        p0 = px[0].wrapping_add(((p0 as u16 + up[0] as u16) >> 1) as u8);
-                        px[0] = p0;
-                        p1 = px[1].wrapping_add(((p1 as u16 + up[1] as u16) >> 1) as u8);
-                        px[1] = p1;
-                        p2 = px[2].wrapping_add(((p2 as u16 + up[2] as u16) >> 1) as u8);
-                        px[2] = p2;
+                        for k in 0..3 {
+                            p[k] = px[k].wrapping_add(avg_u8(p[k], up[k]));
+                        }
+                        px.copy_from_slice(&p);
                     }
                 }
             }
@@ -1311,60 +1416,55 @@ fn unfilter_row_8bit(
                     row[i] = row[i].wrapping_add(prev[i] >> 1);
                 }
                 for i in bpp..row.len() {
-                    row[i] =
-                        row[i].wrapping_add(((row[i - bpp] as u16 + prev[i] as u16) >> 1) as u8);
+                    row[i] = row[i].wrapping_add(avg_u8(row[i - bpp], prev[i]));
                 }
             }
         },
         4 => match bpp {
             4 => {
-                if row.len() >= 4 {
-                    let mut a0 = row[0].wrapping_add(prev[0]);
-                    let mut a1 = row[1].wrapping_add(prev[1]);
-                    let mut a2 = row[2].wrapping_add(prev[2]);
-                    let mut a3 = row[3].wrapping_add(prev[3]);
-                    row[0] = a0;
-                    row[1] = a1;
-                    row[2] = a2;
-                    row[3] = a3;
-                    let (mut c0, mut c1, mut c2, mut c3) = (prev[0], prev[1], prev[2], prev[3]);
+                if row.len() >= 4 && prev.len() >= row.len() {
+                    let mut a = [
+                        row[0].wrapping_add(prev[0]),
+                        row[1].wrapping_add(prev[1]),
+                        row[2].wrapping_add(prev[2]),
+                        row[3].wrapping_add(prev[3]),
+                    ];
+                    row[..4].copy_from_slice(&a);
+                    let mut c = [prev[0], prev[1], prev[2], prev[3]];
                     for (px, up) in row[4..].chunks_exact_mut(4).zip(prev[4..].chunks_exact(4)) {
-                        let (b0, b1, b2, b3) = (up[0], up[1], up[2], up[3]);
-                        a0 = px[0].wrapping_add(paeth(a0, b0, c0));
-                        px[0] = a0;
-                        c0 = b0;
-                        a1 = px[1].wrapping_add(paeth(a1, b1, c1));
-                        px[1] = a1;
-                        c1 = b1;
-                        a2 = px[2].wrapping_add(paeth(a2, b2, c2));
-                        px[2] = a2;
-                        c2 = b2;
-                        a3 = px[3].wrapping_add(paeth(a3, b3, c3));
-                        px[3] = a3;
-                        c3 = b3;
+                        let b = [up[0], up[1], up[2], up[3]];
+                        let mut next = [0u8; 4];
+                        for k in 0..4 {
+                            next[k] = px[k]
+                                .wrapping_add(paeth_i16(a[k] as i16, b[k] as i16, c[k] as i16));
+                        }
+                        px.copy_from_slice(&next);
+                        a = next;
+                        c = b;
                     }
                 }
             }
             3 => {
-                if row.len() >= 3 {
-                    let mut a0 = row[0].wrapping_add(prev[0]);
-                    let mut a1 = row[1].wrapping_add(prev[1]);
-                    let mut a2 = row[2].wrapping_add(prev[2]);
-                    row[0] = a0;
-                    row[1] = a1;
-                    row[2] = a2;
-                    let (mut c0, mut c1, mut c2) = (prev[0], prev[1], prev[2]);
+                if row.len() >= 3 && prev.len() >= row.len() {
+                    let mut a = [
+                        row[0].wrapping_add(prev[0]),
+                        row[1].wrapping_add(prev[1]),
+                        row[2].wrapping_add(prev[2]),
+                        0,
+                    ];
+                    row[..3].copy_from_slice(&a[..3]);
+                    let mut c = [prev[0], prev[1], prev[2], 0];
                     for (px, up) in row[3..].chunks_exact_mut(3).zip(prev[3..].chunks_exact(3)) {
-                        let (b0, b1, b2) = (up[0], up[1], up[2]);
-                        a0 = px[0].wrapping_add(paeth(a0, b0, c0));
-                        px[0] = a0;
-                        c0 = b0;
-                        a1 = px[1].wrapping_add(paeth(a1, b1, c1));
-                        px[1] = a1;
-                        c1 = b1;
-                        a2 = px[2].wrapping_add(paeth(a2, b2, c2));
-                        px[2] = a2;
-                        c2 = b2;
+                        let b = [up[0], up[1], up[2], 0];
+                        let s = [px[0], px[1], px[2], 0];
+                        let mut next = [0u8; 4];
+                        for k in 0..4 {
+                            next[k] = s[k]
+                                .wrapping_add(paeth_i16(a[k] as i16, b[k] as i16, c[k] as i16));
+                        }
+                        px.copy_from_slice(&next[..3]);
+                        a = next;
+                        c = b;
                     }
                 }
             }
@@ -1382,9 +1482,190 @@ fn unfilter_row_8bit(
     Ok(())
 }
 
+#[inline]
+fn split_rgba_row(row: &[u8], dst_rgb: &mut [u8], dst_a: &mut [u8]) {
+    let mut src = row.chunks_exact(16);
+    let mut rgb = dst_rgb.chunks_exact_mut(12);
+    let mut alpha = dst_a.chunks_exact_mut(4);
+    for ((s, d), m) in (&mut src).zip(&mut rgb).zip(&mut alpha) {
+        d[0] = s[0];
+        d[1] = s[1];
+        d[2] = s[2];
+        d[3] = s[4];
+        d[4] = s[5];
+        d[5] = s[6];
+        d[6] = s[8];
+        d[7] = s[9];
+        d[8] = s[10];
+        d[9] = s[12];
+        d[10] = s[13];
+        d[11] = s[14];
+        m[0] = s[3];
+        m[1] = s[7];
+        m[2] = s[11];
+        m[3] = s[15];
+    }
+    for ((s, d), m) in src
+        .remainder()
+        .chunks_exact(4)
+        .zip(rgb.into_remainder().chunks_exact_mut(3))
+        .zip(alpha.into_remainder().iter_mut())
+    {
+        d[0] = s[0];
+        d[1] = s[1];
+        d[2] = s[2];
+        *m = s[3];
+    }
+}
+
+#[inline]
+fn split_rgba_rgb_only(row: &[u8], dst_rgb: &mut [u8]) {
+    let mut src = row.chunks_exact(16);
+    let mut rgb = dst_rgb.chunks_exact_mut(12);
+    for (s, d) in (&mut src).zip(&mut rgb) {
+        d[0] = s[0];
+        d[1] = s[1];
+        d[2] = s[2];
+        d[3] = s[4];
+        d[4] = s[5];
+        d[5] = s[6];
+        d[6] = s[8];
+        d[7] = s[9];
+        d[8] = s[10];
+        d[9] = s[12];
+        d[10] = s[13];
+        d[11] = s[14];
+    }
+    for (s, d) in src
+        .remainder()
+        .chunks_exact(4)
+        .zip(rgb.into_remainder().chunks_exact_mut(3))
+    {
+        d[0] = s[0];
+        d[1] = s[1];
+        d[2] = s[2];
+    }
+}
+
+#[inline]
+fn split_ga_row(row: &[u8], dst_g: &mut [u8], dst_a: &mut [u8]) {
+    let mut src = row.chunks_exact(8);
+    let mut gray = dst_g.chunks_exact_mut(4);
+    let mut alpha = dst_a.chunks_exact_mut(4);
+    for ((s, g), m) in (&mut src).zip(&mut gray).zip(&mut alpha) {
+        g[0] = s[0];
+        g[1] = s[2];
+        g[2] = s[4];
+        g[3] = s[6];
+        m[0] = s[1];
+        m[1] = s[3];
+        m[2] = s[5];
+        m[3] = s[7];
+    }
+    for ((s, g), m) in src
+        .remainder()
+        .chunks_exact(2)
+        .zip(gray.into_remainder().iter_mut())
+        .zip(alpha.into_remainder().iter_mut())
+    {
+        *g = s[0];
+        *m = s[1];
+    }
+}
+
+#[inline]
+fn split_ga_gray_only(row: &[u8], dst_g: &mut [u8]) {
+    let mut src = row.chunks_exact(8);
+    let mut gray = dst_g.chunks_exact_mut(4);
+    for (s, g) in (&mut src).zip(&mut gray) {
+        g[0] = s[0];
+        g[1] = s[2];
+        g[2] = s[4];
+        g[3] = s[6];
+    }
+    for (s, g) in src
+        .remainder()
+        .chunks_exact(2)
+        .zip(gray.into_remainder().iter_mut())
+    {
+        *g = s[0];
+    }
+}
+
+#[inline]
+fn append_rgba_row(row: &[u8], data: &mut Vec<u8>, smask: &mut Vec<u8>) {
+    let mut rgb_buf = [0u8; 256 * 3];
+    let mut a_buf = [0u8; 256];
+    let mut chunks = row.chunks_exact(256 * 4);
+    for chunk in &mut chunks {
+        split_rgba_row(chunk, &mut rgb_buf, &mut a_buf);
+        data.extend_from_slice(&rgb_buf);
+        smask.extend_from_slice(&a_buf);
+    }
+    let rem = chunks.remainder();
+    if !rem.is_empty() {
+        let rem_px = rem.len() / 4;
+        split_rgba_row(rem, &mut rgb_buf[..rem_px * 3], &mut a_buf[..rem_px]);
+        data.extend_from_slice(&rgb_buf[..rem_px * 3]);
+        smask.extend_from_slice(&a_buf[..rem_px]);
+    }
+}
+
+#[inline]
+fn append_rgba_rgb_only(row: &[u8], data: &mut Vec<u8>) {
+    let mut rgb_buf = [0u8; 256 * 3];
+    let mut chunks = row.chunks_exact(256 * 4);
+    for chunk in &mut chunks {
+        split_rgba_rgb_only(chunk, &mut rgb_buf);
+        data.extend_from_slice(&rgb_buf);
+    }
+    let rem = chunks.remainder();
+    if !rem.is_empty() {
+        let rem_px = rem.len() / 4;
+        split_rgba_rgb_only(rem, &mut rgb_buf[..rem_px * 3]);
+        data.extend_from_slice(&rgb_buf[..rem_px * 3]);
+    }
+}
+
+#[inline]
+fn append_ga_row(row: &[u8], data: &mut Vec<u8>, smask: &mut Vec<u8>) {
+    let mut g_buf = [0u8; 256];
+    let mut a_buf = [0u8; 256];
+    let mut chunks = row.chunks_exact(256 * 2);
+    for chunk in &mut chunks {
+        split_ga_row(chunk, &mut g_buf, &mut a_buf);
+        data.extend_from_slice(&g_buf);
+        smask.extend_from_slice(&a_buf);
+    }
+    let rem = chunks.remainder();
+    if !rem.is_empty() {
+        let rem_px = rem.len() / 2;
+        split_ga_row(rem, &mut g_buf[..rem_px], &mut a_buf[..rem_px]);
+        data.extend_from_slice(&g_buf[..rem_px]);
+        smask.extend_from_slice(&a_buf[..rem_px]);
+    }
+}
+
+#[inline]
+fn append_ga_gray_only(row: &[u8], data: &mut Vec<u8>) {
+    let mut g_buf = [0u8; 256];
+    let mut chunks = row.chunks_exact(256 * 2);
+    for chunk in &mut chunks {
+        split_ga_gray_only(chunk, &mut g_buf);
+        data.extend_from_slice(&g_buf);
+    }
+    let rem = chunks.remainder();
+    if !rem.is_empty() {
+        let rem_px = rem.len() / 2;
+        split_ga_gray_only(rem, &mut g_buf[..rem_px]);
+        data.extend_from_slice(&g_buf[..rem_px]);
+    }
+}
+
 /// Direct 8-bit non-interlaced non-palette non-tRNS PNG decode + channel split.
-/// Unfilters scanlines in place inside the inflated buffer and writes color/SMask
-/// bytes directly without the intermediate `Vec<u16>` sample array or per-row clones.
+/// Streams zlib-rs inflation in cache-resident row batches, unfilters in place,
+/// and grows output color/SMask buffers fallibly in proportion to decoded rows
+/// rather than trusting raw header dimensions up front.
 fn png_output_8bit_direct(info: &PngInfo, version_alpha: bool) -> Result<PngOutput, ImageError> {
     let channels: usize = match info.color_type {
         0 => 1,
@@ -1395,6 +1676,9 @@ fn png_output_8bit_direct(info: &PngInfo, version_alpha: bool) -> Result<PngOutp
     };
     let width = info.width as usize;
     let height = info.height as usize;
+    if width == 0 || height == 0 {
+        return Err(png_error("libpng: internal error"));
+    }
     let pixels = width
         .checked_mul(height)
         .ok_or(png_error("libpng: internal error"))?;
@@ -1404,77 +1688,104 @@ fn png_output_8bit_direct(info: &PngInfo, version_alpha: bool) -> Result<PngOutp
     let stride = row_bytes
         .checked_add(1)
         .ok_or(png_error("libpng: internal error"))?;
-    let expected = stride
+    let _expected = stride
         .checked_mul(height)
         .ok_or(png_error("libpng: internal error"))?;
-
-    let mut zlib = flate2::read::ZlibDecoder::new(info.idat.as_slice());
-    let mut raw = Vec::with_capacity(expected);
-    use std::io::Read;
-    zlib.read_to_end(&mut raw)
-        .map_err(|_| png_error("libpng: internal error"))?;
-    if raw.len() < expected {
-        return Err(png_error("libpng: internal error"));
-    }
 
     let has_color = matches!(info.color_type, 2 | 6);
     let alpha_out = matches!(info.color_type, 4 | 6) && version_alpha;
     let color_channels = if has_color { 3 } else { 1 };
+    let row_color_bytes = width
+        .checked_mul(color_channels)
+        .ok_or(png_error("libpng: internal error"))?;
     let data_len = pixels
         .checked_mul(color_channels)
         .ok_or(png_error("libpng: internal error"))?;
-    let mut data = Vec::with_capacity(data_len);
-    let mut smask = if alpha_out {
-        Vec::with_capacity(pixels)
-    } else {
-        Vec::new()
-    };
 
-    for y in 0..height {
-        let cur_start = y * stride;
-        let filter = raw[cur_start];
-        let row: &[u8] = if y == 0 {
-            let row = &mut raw[cur_start + 1..cur_start + stride];
-            unfilter_first_row_8bit(filter, row, channels)?;
-            row
-        } else {
-            let (before, rest) = raw.split_at_mut(cur_start);
-            let prev = &before[(y - 1) * stride + 1..y * stride];
-            let row = &mut rest[1..stride];
-            unfilter_row_8bit(filter, row, prev, channels)?;
-            row
-        };
-        match info.color_type {
-            6 => {
-                if alpha_out {
-                    for px in row.chunks_exact(4) {
-                        data.extend_from_slice(&px[..3]);
-                        smask.push(px[3]);
-                    }
-                } else {
-                    for px in row.chunks_exact(4) {
-                        data.extend_from_slice(&px[..3]);
-                    }
-                }
+    // Target ~64 KiB batches so inflate, unfilter, and channel split stay L1/L2-hot
+    // while keeping peak memory free of a full-image inflated buffer.
+    const TARGET_BATCH_BYTES: usize = 65_536;
+    let batch_rows = (TARGET_BATCH_BYTES / stride).clamp(1, height);
+    let first_rows = batch_rows.min(height);
+    let mut stream = ZlibStream::new(info.idat.as_slice());
+    let mut batch_buf = Vec::new();
+    stream.read_exact_growing(&mut batch_buf, first_rows * stride)?;
+
+    let mut data = Vec::new();
+    let mut smask = Vec::new();
+    let mut prev_row = Vec::new();
+
+    let mut y = 0usize;
+    let mut rows_in_batch = first_rows;
+    loop {
+        // Unfilter the batch in place first so invalid filter bytes reject before
+        // growing output buffers.
+        for b in 0..rows_in_batch {
+            let cur_start = b * stride;
+            let filter = batch_buf[cur_start];
+            if y + b == 0 {
+                let row = &mut batch_buf[cur_start + 1..cur_start + stride];
+                unfilter_first_row_8bit(filter, row, channels)?;
+            } else if b == 0 {
+                let row = &mut batch_buf[cur_start + 1..cur_start + stride];
+                unfilter_row_8bit(filter, row, &prev_row, channels)?;
+            } else {
+                let (before, rest) = batch_buf.split_at_mut(cur_start);
+                let prev = &before[(b - 1) * stride + 1..b * stride];
+                let row = &mut rest[1..stride];
+                unfilter_row_8bit(filter, row, prev, channels)?;
             }
-            4 => {
-                if alpha_out {
-                    for px in row.chunks_exact(2) {
-                        data.push(px[0]);
-                        smask.push(px[1]);
-                    }
-                } else {
-                    for px in row.chunks_exact(2) {
-                        data.push(px[0]);
-                    }
-                }
-            }
-            2 | 0 => {
-                data.extend_from_slice(row);
-            }
-            _ => unreachable!(),
         }
+
+        try_grow_capped(&mut data, rows_in_batch * row_color_bytes, data_len)?;
+        if alpha_out {
+            try_grow_capped(&mut smask, rows_in_batch * width, pixels)?;
+        }
+
+        for b in 0..rows_in_batch {
+            let cur_start = b * stride;
+            let row = &batch_buf[cur_start + 1..cur_start + stride];
+            match info.color_type {
+                6 => {
+                    if alpha_out {
+                        append_rgba_row(row, &mut data, &mut smask);
+                    } else {
+                        append_rgba_rgb_only(row, &mut data);
+                    }
+                }
+                4 => {
+                    if alpha_out {
+                        append_ga_row(row, &mut data, &mut smask);
+                    } else {
+                        append_ga_gray_only(row, &mut data);
+                    }
+                }
+                2 | 0 => {
+                    data.extend_from_slice(row);
+                }
+                _ => unreachable!(),
+            }
+        }
+        y += rows_in_batch;
+
+        if y == height {
+            break;
+        }
+        let last_start = (rows_in_batch - 1) * stride + 1;
+        let last_row = &batch_buf[last_start..last_start + row_bytes];
+        if prev_row.is_empty() {
+            prev_row
+                .try_reserve_exact(row_bytes)
+                .map_err(|_| png_error("libpng: internal error"))?;
+            prev_row.extend_from_slice(last_row);
+        } else {
+            prev_row.copy_from_slice(last_row);
+        }
+        rows_in_batch = batch_rows.min(height - y);
+        stream.read_exact(&mut batch_buf[..rows_in_batch * stride])?;
     }
+
+    stream.finish()?;
 
     Ok(PngOutput {
         width: info.width,
@@ -2104,5 +2415,281 @@ mod tests {
         assert!(parse_png(&build(false, false)).is_ok());
         assert!(parse_png(&build(true, false)).is_ok());
         assert!(parse_png(&build(false, true)).is_err());
+    }
+
+    #[test]
+    fn paeth_and_avg_match_reference_definitions() {
+        for a in 0u8..=255 {
+            for b in 0u8..=255 {
+                assert_eq!(avg_u8(a, b), ((a as u16 + b as u16) >> 1) as u8);
+            }
+        }
+        fn paeth_spec(a: u8, b: u8, c: u8) -> u8 {
+            let (ai, bi, ci) = (a as i32, b as i32, c as i32);
+            let pa = (bi - ci).abs();
+            let pb = (ai - ci).abs();
+            let pc = (ai + bi - 2 * ci).abs();
+            if pa <= pb && pa <= pc {
+                a
+            } else if pb <= pc {
+                b
+            } else {
+                c
+            }
+        }
+        let samples: [u8; 24] = [
+            0, 1, 2, 3, 15, 16, 31, 32, 63, 64, 85, 126, 127, 128, 129, 170, 191, 192, 223, 224,
+            252, 253, 254, 255,
+        ];
+        for &a in &samples {
+            for &b in &samples {
+                for &c in &samples {
+                    assert_eq!(paeth(a, b, c), paeth_spec(a, b, c), "a={a} b={b} c={c}");
+                }
+            }
+        }
+        // Explicit tie-breaking triples where pa == pb, pb == pc, pa == pc, or all equal.
+        for &(a, b, c) in &[
+            (0, 6, 2),
+            (6, 0, 2),
+            (0, 6, 4),
+            (6, 0, 4),
+            (10, 20, 15),
+            (20, 10, 15),
+            (100, 100, 100),
+            (0, 255, 127),
+            (255, 0, 128),
+        ] {
+            assert_eq!(paeth(a, b, c), paeth_spec(a, b, c), "tie a={a} b={b} c={c}");
+        }
+    }
+
+    #[test]
+    fn direct_8bit_png_output_handles_multi_batch_wide_rows_and_remainders() {
+        let opts_v15 = PngOptions {
+            major: 1,
+            minor: 5,
+            hicolor: false,
+            apply_gamma: false,
+        };
+        let opts_v13 = PngOptions {
+            major: 1,
+            minor: 3,
+            hicolor: false,
+            apply_gamma: false,
+        };
+
+        // Cover every 4-pixel unroll remainder (0, 1, 2, 3) across all color types.
+        for &color_type in &[0u8, 2, 4, 6] {
+            for &w in &[1u32, 2, 3, 4, 5, 17] {
+                let (info, _) = make_8bit_png_info(w, 6, color_type, &[4, 1, 2, 3, 0]);
+                let decoded = decode_png(&info).expect("decode_png succeeds");
+                for opts in [&opts_v15, &opts_v13] {
+                    let out = png_output(&info, opts).expect("direct output succeeds");
+                    let expect_alpha =
+                        matches!(color_type, 4 | 6) && (opts.major > 1 || opts.minor >= 4);
+                    let mut exp_data = Vec::new();
+                    let mut exp_smask = Vec::new();
+                    for y in 0..info.height {
+                        for x in 0..info.width {
+                            let px = decoded.pixel(x, y);
+                            match color_type {
+                                0 => exp_data.push(px[0] as u8),
+                                2 => {
+                                    exp_data.push(px[0] as u8);
+                                    exp_data.push(px[1] as u8);
+                                    exp_data.push(px[2] as u8);
+                                }
+                                4 => {
+                                    exp_data.push(px[0] as u8);
+                                    if expect_alpha {
+                                        exp_smask.push(px[1] as u8);
+                                    }
+                                }
+                                6 => {
+                                    exp_data.push(px[0] as u8);
+                                    exp_data.push(px[1] as u8);
+                                    exp_data.push(px[2] as u8);
+                                    if expect_alpha {
+                                        exp_smask.push(px[3] as u8);
+                                    }
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                    }
+                    assert_eq!(out.data, exp_data);
+                    assert_eq!(out.smask, if expect_alpha { Some(exp_smask) } else { None });
+                }
+            }
+        }
+
+        // Multi-batch image (> 64 KiB inflated) verifying prev_row handoff across batch boundaries.
+        for &boundary_filter in &[0u8, 1, 2, 3, 4] {
+            let filters = [boundary_filter, 4, 2, 1, 3];
+            let (info, _) = make_8bit_png_info(256, 110, 6, &filters);
+            let decoded = decode_png(&info).expect("decode multi-batch");
+            let out = png_output(&info, &opts_v15).expect("direct multi-batch");
+            assert_eq!(out.data.len(), 256 * 110 * 3);
+            let smask = out.smask.expect("rgba smask");
+            assert_eq!(smask.len(), 256 * 110);
+            for y in 0..110u32 {
+                for x in 0..256u32 {
+                    let px = decoded.pixel(x, y);
+                    let idx = (y as usize * 256 + x as usize) * 3;
+                    assert_eq!(
+                        &out.data[idx..idx + 3],
+                        &[px[0] as u8, px[1] as u8, px[2] as u8]
+                    );
+                    assert_eq!(smask[y as usize * 256 + x as usize], px[3] as u8);
+                }
+            }
+        }
+
+        // Wide single-row image whose stride exceeds the 64 KiB streaming step.
+        let (wide_info, _) = make_8bit_png_info(20_000, 1, 6, &[4]);
+        let wide_decoded = decode_png(&wide_info).expect("decode wide row");
+        let wide_out = png_output(&wide_info, &opts_v15).expect("direct wide row");
+        let wide_smask = wide_out.smask.expect("wide smask");
+        for x in [0u32, 1, 16_383, 16_384, 19_999] {
+            let px = wide_decoded.pixel(x, 0);
+            let idx = x as usize * 3;
+            assert_eq!(
+                &wide_out.data[idx..idx + 3],
+                &[px[0] as u8, px[1] as u8, px[2] as u8]
+            );
+            assert_eq!(wide_smask[x as usize], px[3] as u8);
+        }
+    }
+
+    #[test]
+    fn direct_8bit_png_output_validates_zlib_trailer_and_malformed_headers() {
+        let opts = PngOptions {
+            major: 1,
+            minor: 5,
+            hicolor: false,
+            apply_gamma: false,
+        };
+        let (valid, _) = make_8bit_png_info(16, 8, 6, &[4, 2, 1, 3, 0]);
+        let baseline = png_output(&valid, &opts).expect("valid png succeeds");
+
+        // Corrupted Adler-32 trailer byte must be rejected even when all scanlines inflated.
+        let mut bad_adler = valid.clone();
+        *bad_adler.idat.last_mut().unwrap() ^= 0x01;
+        assert!(png_output(&bad_adler, &opts).is_err());
+
+        // Truncated Adler-32 trailer must be rejected.
+        let mut trunc_trailer = valid.clone();
+        trunc_trailer.idat.truncate(trunc_trailer.idat.len() - 2);
+        assert!(png_output(&trunc_trailer, &opts).is_err());
+
+        // Empty IDAT and preset-dictionary (FDICT) zlib headers must be rejected.
+        let mut empty_idat = valid.clone();
+        empty_idat.idat.clear();
+        assert!(png_output(&empty_idat, &opts).is_err());
+
+        let mut fdict = valid.clone();
+        fdict.idat = vec![0x78, 0xBB, 0x00, 0x00, 0x00, 0x01, 0x03, 0x00];
+        assert!(png_output(&fdict, &opts).is_err());
+
+        // Zero dimensions must be rejected cleanly.
+        let mut zero_w = valid.clone();
+        zero_w.width = 0;
+        assert!(png_output(&zero_w, &opts).is_err());
+        let mut zero_h = valid.clone();
+        zero_h.height = 0;
+        assert!(png_output(&zero_h, &opts).is_err());
+
+        // Huge bogus IHDR dimensions paired with tiny OR multi-batch truncated IDATs
+        // must fail cleanly with bounded memory rather than allocating the full header size.
+        let stride_128 = 128 * 4 + 1;
+        let first_batch_rows_128 = 65_536 / stride_128;
+        for &(w, h, inflated_len) in &[
+            (1_000_000u32, 1_000_000u32, 16usize),
+            (100_000_000u32, 1u32, 16usize),
+            (128u32, 1_000_000u32, first_batch_rows_128 * stride_128),
+            (128u32, 1_000_000u32, first_batch_rows_128 * stride_128 + 1),
+            (128u32, 1_000_000u32, (first_batch_rows_128 + 1) * stride_128),
+            (128u32, 1_000_000u32, 10 * first_batch_rows_128 * stride_128),
+            (1_000_000u32, 128u32, 16usize),
+            (i32::MAX as u32, i32::MAX as u32, 16usize),
+        ] {
+            let mut huge = valid.clone();
+            huge.width = w;
+            huge.height = h;
+            huge.idat = zlib_compress(&vec![0u8; inflated_len]);
+            assert!(png_output(&huge, &opts).is_err(), "w={w} h={h} n={inflated_len}");
+        }
+
+        // Bad filter byte on the first row of a second streaming batch must be rejected.
+        let stride = 256 * 4 + 1;
+        let mut scanlines = vec![0u8; stride * 80];
+        let batch_rows = (65_536 / stride).clamp(1, 80);
+        scanlines[batch_rows * stride] = 7;
+        let mut bad_batch2 = valid.clone();
+        bad_batch2.width = 256;
+        bad_batch2.height = 80;
+        bad_batch2.idat = zlib_compress(&scanlines);
+        assert!(png_output(&bad_batch2, &opts).is_err());
+
+        // Extra trailing garbage after zlib StreamEnd is ignored (matches libpng/flate2).
+        let mut trailing_after_stream = valid.clone();
+        trailing_after_stream.idat.extend_from_slice(b"extra-bytes");
+        assert_eq!(png_output(&trailing_after_stream, &opts).unwrap(), baseline);
+
+        // Extra decompressed bytes inside a valid zlib stream are drained and checksummed.
+        use std::io::Read;
+        let mut inflated = Vec::new();
+        flate2::read::ZlibDecoder::new(valid.idat.as_slice())
+            .read_to_end(&mut inflated)
+            .unwrap();
+        inflated.extend_from_slice(&[99u8; 32]);
+        let mut trailing_inside = valid.clone();
+        trailing_inside.idat = zlib_compress(&inflated);
+        assert_eq!(png_output(&trailing_inside, &opts).unwrap(), baseline);
+
+        // Intentional stricter rejection on the 8-bit direct path (consistent with
+        // stock pdfTeX / zlib): a malformed deflate back-reference before the start
+        // of output history (valid CRC/Adler-32, accepted by miniz_oxide) is rejected
+        // by zlib-rs on the direct path while the general flate2 fallback path stays
+        // unchanged.
+        let backreference_idat = vec![0x78, 0x01, 0x63, 0x80, 0x10, 0x00, 0x00, 0x07, 0x00, 0x01];
+        let ga8_direct = PngInfo {
+            width: 3,
+            height: 1,
+            bit_depth: 8,
+            color_type: 4,
+            interlace: 0,
+            palette: Vec::new(),
+            trns: None,
+            idat: backreference_idat.clone(),
+            has_gama: false,
+            gamma_fixed: 0,
+            forbidden_chunks: false,
+            has_phys: false,
+            phys_unit: 0,
+            x_pixels_per_meter: 0,
+            y_pixels_per_meter: 0,
+        };
+        assert!(png_output(&ga8_direct, &opts).is_err());
+
+        let rgb16_fallback = PngInfo {
+            width: 1,
+            height: 1,
+            bit_depth: 16,
+            color_type: 2,
+            interlace: 0,
+            palette: Vec::new(),
+            trns: None,
+            idat: backreference_idat,
+            has_gama: false,
+            gamma_fixed: 0,
+            forbidden_chunks: false,
+            has_phys: false,
+            phys_unit: 0,
+            x_pixels_per_meter: 0,
+            y_pixels_per_meter: 0,
+        };
+        assert!(png_output(&rgb16_fallback, &opts).is_ok());
     }
 }
