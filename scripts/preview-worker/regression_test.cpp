@@ -697,6 +697,59 @@ int main(int argc, char **argv) {
                 std::fprintf(stderr, "FAIL: gray-capable worker color page parity mismatch\n");
                 return 1;
             }
+            // Streaming chunk-boundary and extreme odd/small widths (1x1, 1x257, 3x251,
+            // 7x251, 513x300 spanning >64 KiB across Gray8, RGB24, RGB24->Gray8, and RGBA).
+            struct EdgeGeom { uint32_t w; uint32_t h; };
+            const EdgeGeom edge_geoms[] = {
+                {1u, 1u}, {1u, 257u}, {3u, 251u}, {7u, 251u}, {513u, 300u}, {512u, 300u},
+            };
+            for (const auto &g : edge_geoms) {
+                auto m_ref = base.request(pdf_edit1, 150, true, 50, 200, g.w, g.h);
+                auto m_g8 = cand_gray.request(pdf_edit1, 150, true, 50, 200, g.w, g.h, true, true);
+                if (m_g8.status != static_cast<uint16_t>(Status::OkGray8) ||
+                    m_g8.width != m_ref.width || m_g8.height != m_ref.height ||
+                    expand_compact_to_rgba(m_g8) != m_ref.payload) {
+                    std::fprintf(stderr, "FAIL: streaming Gray8 parity mismatch (%ux%u)\n", g.w, g.h);
+                    return 1;
+                }
+                auto m_r2g = cand_gray.request(pdf_edit1, 150, true, 50, 200, g.w, g.h, true, false);
+                if (m_r2g.status != static_cast<uint16_t>(Status::OkGray8) ||
+                    m_r2g.width != m_ref.width || m_r2g.height != m_ref.height ||
+                    expand_compact_to_rgba(m_r2g) != m_ref.payload) {
+                    std::fprintf(stderr, "FAIL: streaming RGB24->Gray8 parity mismatch (%ux%u)\n", g.w, g.h);
+                    return 1;
+                }
+                auto m_g8_rgba = cand_gray.request(pdf_edit1, 150, true, 50, 200, g.w, g.h, false, true);
+                assert_same_response("streaming_gray8_rgba", m_ref, m_g8_rgba, static_cast<uint16_t>(Status::Ok));
+                auto m_rgb_rgba = cand_gray.request(pdf_edit1, 150, true, 50, 200, g.w, g.h, false, false);
+                assert_same_response("streaming_rgb24_rgba", m_ref, m_rgb_rgba, static_cast<uint16_t>(Status::Ok));
+
+                auto c_ref = base.request(pdf_color, 150, true, 50, 200, g.w, g.h);
+                auto c_cmp = cand_gray.request(pdf_color, 150, true, 50, 200, g.w, g.h, true, false);
+                if ((c_cmp.status != static_cast<uint16_t>(Status::OkRgb24) &&
+                     c_cmp.status != static_cast<uint16_t>(Status::OkGray8)) ||
+                    c_cmp.width != c_ref.width || c_cmp.height != c_ref.height ||
+                    expand_compact_to_rgba(c_cmp) != c_ref.payload) {
+                    std::fprintf(stderr, "FAIL: streaming color parity mismatch (%ux%u)\n", g.w, g.h);
+                    return 1;
+                }
+            }
+            // Oversized (>12 MiB RGB24) 600-DPI frame followed by ordinary 150-DPI frame.
+            auto hi_ref = base.request(pdf_color, 600, false, 0, 0, 0, 0);
+            auto hi_cmp = cand_gray.request(pdf_color, 600, false, 0, 0, 0, 0, true, false);
+            if (hi_cmp.status != static_cast<uint16_t>(Status::OkRgb24) ||
+                hi_cmp.width != hi_ref.width || hi_cmp.height != hi_ref.height ||
+                expand_compact_to_rgba(hi_cmp) != hi_ref.payload) {
+                std::fprintf(stderr, "FAIL: oversized 600-DPI streaming parity mismatch\n");
+                return 1;
+            }
+            auto post_hi_ref = base.request(pdf_edit2, 150, false, 0, 0, 0, 0);
+            auto post_hi_cmp = cand_gray.request(pdf_edit2, 150, false, 0, 0, 0, 0, true, true);
+            if (post_hi_cmp.status != static_cast<uint16_t>(Status::OkGray8) ||
+                expand_compact_to_rgba(post_hi_cmp) != post_hi_ref.payload) {
+                std::fprintf(stderr, "FAIL: post-oversized 150-DPI parity mismatch\n");
+                return 1;
+            }
             int rc_gray = cand_gray.close_and_wait();
             if (rc_gray != 0) {
                 std::fprintf(stderr, "FAIL: gray+compact worker clean EOF exit code=%d\n", rc_gray);
