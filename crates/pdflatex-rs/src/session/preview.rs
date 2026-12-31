@@ -1028,7 +1028,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                     continue;
                 }
                 let t_cap = Instant::now();
-                if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+                if let Err(error) = stage_guard.pool_mut().capture_staged(&mut owner) {
                     let staged_cancelled = stage_guard.cancel();
                     let status = owner.discard();
                     return CleanTailFinish::Disposition(RetainedRefreshDisposition::StageFailed {
@@ -1063,7 +1063,7 @@ impl<'pool> PendingRetainedRefresh<'pool> {
                         continue;
                     }
                     let t_cap = Instant::now();
-                    if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+                    if let Err(error) = stage_guard.pool_mut().capture_staged(&mut owner) {
                         let staged_cancelled = stage_guard.cancel();
                         let status = owner.discard();
                         return CleanTailFinish::Disposition(
@@ -1301,7 +1301,7 @@ pub(crate) fn preview_page_from_retention_with_refresh<'pool>(
         && selected_captured_pages == 0
     {
         let t_preamble = Instant::now();
-        if let Err(error) = stage_guard.pool_mut().capture_staged(&owner) {
+        if let Err(error) = stage_guard.pool_mut().capture_staged(&mut owner) {
             let _ = stage_guard.cancel();
             owner.discard();
             return Err(RetainedPreviewRefreshError::Stage {
@@ -1553,7 +1553,7 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
             .as_ref()
             .is_some_and(RetainedRefreshPlan::preserve_preamble)
         {
-            if let Err(error) = guard.pool_mut().capture_staged(&owner) {
+            if let Err(error) = guard.pool_mut().capture_staged(&mut owner) {
                 let _ = guard.cancel();
                 owner.discard();
                 return Err(CachedRetainedPreviewError::Stage {
@@ -1627,7 +1627,7 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
                     if status.pages == pre_target.get() {
                         let cap_res = stage_guard
                             .as_mut()
-                            .map(|guard| guard.pool_mut().capture_staged(&owner));
+                            .map(|guard| guard.pool_mut().capture_staged(&mut owner));
                         if let Some(Err(error)) = cap_res {
                             if !matches!(error, StageError::Capacity | StageError::Duplicate) {
                                 if let Some(guard) = stage_guard.take() {

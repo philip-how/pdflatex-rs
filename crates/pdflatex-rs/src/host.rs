@@ -274,14 +274,9 @@ impl Host {
         }
     }
 
-    /// Crate-private deep-snapshot support for a session attempt host.
-    ///
-    /// Every attempt effect lives in `attempt` (the `FileLayer` plus captured
-    /// terminal policy); the native file fields must be empty.  It deliberately
-    /// refuses rather than silently dropping an open native handle, forwarding
-    /// process-global terminal bytes, or accepting a live-clock/checkpoint
-    /// policy that the snapshot core does not carry.
-    pub(crate) fn clone_session_host(&self) -> Result<Host, String> {
+    /// Validate that this host satisfies the fixed private snapshot profile
+    /// before freezing or cloning any attempt state.
+    pub(crate) fn validate_snapshot_host(&self) -> Result<(), String> {
         let Some(attempt) = self.attempt.as_ref() else {
             return Err("host is not a session attempt host".into());
         };
@@ -303,6 +298,22 @@ impl Host {
         if !self.fixed_clock {
             return Err("snapshot core supports the fixed-clock profile only".into());
         }
+        Ok(())
+    }
+
+    /// Crate-private deep-snapshot support for a session attempt host.
+    ///
+    /// Every attempt effect lives in `attempt` (the `FileLayer` plus captured
+    /// terminal policy); the native file fields must be empty.  It deliberately
+    /// refuses rather than silently dropping an open native handle, forwarding
+    /// process-global terminal bytes, or accepting a live-clock/checkpoint
+    /// policy that the snapshot core does not carry.
+    pub(crate) fn clone_session_host(&self) -> Result<Host, String> {
+        self.validate_snapshot_host()?;
+        let attempt = self
+            .attempt
+            .as_ref()
+            .expect("validate_snapshot_host verified session attempt host");
         Ok(Host {
             term: BufWriter::new(std::io::stdout()),
             log_file: None,

@@ -90,7 +90,7 @@ fn rasterize_oracle_page(
 fn retain_paused(
     pool: &mut SnapshotRetention,
     session: &Session,
-    owner: &CompileAttempt,
+    owner: &mut CompileAttempt,
 ) -> RetentionId {
     let snap = Arc::new(owner.snapshot().expect("capture snapshot"));
     match pool.retain(session, snap).expect("retain snapshot") {
@@ -128,7 +128,7 @@ fn start_article_pool_chain(
         RunUntil::Paused(status) => assert_eq!(status.pages, 0),
         RunUntil::Finished(status) => panic!("finished before EndPreamble: {status:?}"),
     }
-    let id_p0 = retain_paused(&mut pool, &session, &p0);
+    let id_p0 = retain_paused(&mut pool, &session, &mut p0);
 
     match p0
         .try_continue_until(ShippedPageTarget::new(1).unwrap())
@@ -137,7 +137,7 @@ fn start_article_pool_chain(
         RunUntil::Paused(status) => assert_eq!(status.pages, 1),
         RunUntil::Finished(status) => panic!("finished before page 1: {status:?}"),
     }
-    let id_p1 = retain_paused(&mut pool, &session, &p0);
+    let id_p1 = retain_paused(&mut pool, &session, &mut p0);
 
     match p0
         .try_continue_until(ShippedPageTarget::new(2).unwrap())
@@ -146,7 +146,7 @@ fn start_article_pool_chain(
         RunUntil::Paused(status) => assert_eq!(status.pages, 2),
         RunUntil::Finished(status) => panic!("finished before page 2: {status:?}"),
     }
-    let id_p2 = retain_paused(&mut pool, &session, &p0);
+    let id_p2 = retain_paused(&mut pool, &session, &mut p0);
 
     let final_status = p0.try_continue().expect("p0 finish");
     assert!(!final_status.exit_failure && final_status.pages == 3);
@@ -583,7 +583,7 @@ TAIL-MARKER\n\
         RunUntil::Paused(status) => assert_eq!(status.pages, 1),
         RunUntil::Finished(status) => panic!("overshoot finished before p1: {status:?}"),
     }
-    let over_id_p1 = retain_paused(&mut over_pool, &over_session, &over_p0);
+    let over_id_p1 = retain_paused(&mut over_pool, &over_session, &mut over_p0);
 
     // Continue with target=2; single \unvbox0 ships pages 2 and 3 (actual_pages >= 3).
     let actual_overshoot_pages = match over_p0
@@ -600,7 +600,7 @@ TAIL-MARKER\n\
         }
         RunUntil::Finished(status) => panic!("overshoot finished early: {status:?}"),
     };
-    let over_id_overshot = retain_paused(&mut over_pool, &over_session, &over_p0);
+    let over_id_overshot = retain_paused(&mut over_pool, &over_session, &mut over_p0);
 
     let over_done = over_p0.try_continue().expect("finish overshoot p0");
     assert!(!over_done.exit_failure);
@@ -877,7 +877,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
         let run_token = p0.run_token().expect("run token").clone();
         let mut pool = SnapshotRetention::new(NonZeroUsize::new(1 + extra_pages.len()).unwrap());
 
-        let retain_one = |pool: &mut SnapshotRetention, owner: &CompileAttempt| {
+        let retain_one = |pool: &mut SnapshotRetention, owner: &mut CompileAttempt| {
             let mut snap = owner.snapshot().expect("capture snapshot");
             if unshare_capture {
                 snap.unshare_readset_capture_for_test();
@@ -895,7 +895,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
         let t_cap = Instant::now();
-        retain_one(&mut pool, &p0);
+        retain_one(&mut pool, &mut p0);
         capture_setup_ns += t_cap.elapsed().as_nanos();
 
         for &page in extra_pages {
@@ -907,7 +907,7 @@ fn paired_release_retained_checkpoint_preview_perf() {
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
             let t_cap = Instant::now();
-            retain_one(&mut pool, &p0);
+            retain_one(&mut pool, &mut p0);
             capture_setup_ns += t_cap.elapsed().as_nanos();
         }
 
@@ -2430,7 +2430,7 @@ fn retained_preview_refresh_early_then_late_matches_oracle_and_preserves_preambl
         RunUntil::Paused(st) => assert_eq!(st.pages, 0),
         RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
     }
-    let id_p0 = retain_paused(&mut pool, &session, &p0);
+    let id_p0 = retain_paused(&mut pool, &session, &mut p0);
     for &page in &capture_pages {
         match p0
             .try_continue_until(ShippedPageTarget::new(page).unwrap())
@@ -2439,7 +2439,7 @@ fn retained_preview_refresh_early_then_late_matches_oracle_and_preserves_preambl
             RunUntil::Paused(st) => assert_eq!(st.pages, page),
             RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
         }
-        let _ = retain_paused(&mut pool, &session, &p0);
+        let _ = retain_paused(&mut pool, &session, &mut p0);
     }
     let p0_status = p0.try_continue().expect("finish p0");
     assert!(!p0_status.exit_failure && p0_status.pages == expected_total_pages);
@@ -2902,12 +2902,12 @@ fn retained_preview_refresh_dispositions_cancel_and_preserve_pool_on_failure() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished early: {st:?}"),
         }
-        let _ = retain_paused(&mut cap_pool, &cap_session, &cap_p0);
+        let _ = retain_paused(&mut cap_pool, &cap_session, &mut cap_p0);
         match cap_p0.try_continue_until(target_1).expect("cap2 p1") {
             RunUntil::Paused(st) => assert_eq!(st.pages, 1),
             RunUntil::Finished(st) => panic!("finished early: {st:?}"),
         }
-        let _ = retain_paused(&mut cap_pool, &cap_session, &cap_p0);
+        let _ = retain_paused(&mut cap_pool, &cap_session, &mut cap_p0);
         let st = cap_p0.try_continue().expect("cap2 finish");
         assert!(!st.exit_failure && st.pages == 3);
         assert_eq!(cap_p0.commit().expect("cap2 commit").continuity_head, Some(1));
@@ -3170,7 +3170,7 @@ TAIL-TWO\n\
         RunUntil::Paused(st) => assert_eq!(st.pages, 0),
         RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
     }
-    let id_p0 = retain_paused(&mut pool, &session, &p0);
+    let id_p0 = retain_paused(&mut pool, &session, &mut p0);
 
     let target_1 = ShippedPageTarget::new(1).unwrap();
     let target_2 = ShippedPageTarget::new(2).unwrap();
@@ -3178,7 +3178,7 @@ TAIL-TWO\n\
         RunUntil::Paused(st) => assert_eq!(st.pages, 1),
         RunUntil::Finished(st) => panic!("finished before page 1: {st:?}"),
     }
-    let _id_p1 = retain_paused(&mut pool, &session, &p0);
+    let _id_p1 = retain_paused(&mut pool, &session, &mut p0);
 
     // Probe the actual multi-page shipout overshoot count (>= 3) on target 2 without retaining it.
     let actual_overshoot_pages = match p0.try_continue_until(target_2).expect("p0 probe target 2") {
@@ -3475,7 +3475,7 @@ fn paired_release_retained_preview_refresh_perf() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
-        let _ = retain_paused(&mut pool, &session, &p0);
+        let _ = retain_paused(&mut pool, &session, &mut p0);
         for &page in &capture_pages {
             match p0
                 .try_continue_until(ShippedPageTarget::new(page).unwrap())
@@ -3484,7 +3484,7 @@ fn paired_release_retained_preview_refresh_perf() {
                 RunUntil::Paused(st) => assert_eq!(st.pages, page),
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
-            let _ = retain_paused(&mut pool, &session, &p0);
+            let _ = retain_paused(&mut pool, &session, &mut p0);
         }
         let st = p0.try_continue().expect("finish p0");
         assert!(!st.exit_failure && st.pages == expected_total_pages);
@@ -4572,7 +4572,7 @@ fn paired_release_retained_preview_exact_target_perf() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
-        retain_paused(&mut pool, &session, &p0);
+        retain_paused(&mut pool, &session, &mut p0);
 
         for &page in &pool_pages {
             match p0
@@ -4582,7 +4582,7 @@ fn paired_release_retained_preview_exact_target_perf() {
                 RunUntil::Paused(st) => assert_eq!(st.pages, page),
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
-            retain_paused(&mut pool, &session, &p0);
+            retain_paused(&mut pool, &session, &mut p0);
         }
 
         let st = p0.try_continue().expect("finish initial run");
@@ -5317,7 +5317,7 @@ fn paired_release_retained_preview_cached_exact_target_perf() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
-        retain_paused(&mut pool, &session, &p0);
+        retain_paused(&mut pool, &session, &mut p0);
 
         for &page in &pool_pages {
             match p0
@@ -5327,7 +5327,7 @@ fn paired_release_retained_preview_cached_exact_target_perf() {
                 RunUntil::Paused(st) => assert_eq!(st.pages, page),
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
-            retain_paused(&mut pool, &session, &p0);
+            retain_paused(&mut pool, &session, &mut p0);
         }
 
         let st = p0.try_continue().expect("finish initial run");
@@ -5929,7 +5929,7 @@ fn session_pdf_resource_cache_cow_invalidation_and_exact_parity() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
-        let _ = retain_paused(&mut pool, &session, &p0);
+        let _ = retain_paused(&mut pool, &session, &mut p0);
         let st = p0.try_continue().expect("finish p0");
         assert!(!st.exit_failure && st.pages == expected_pages);
         assert_eq!(p0.commit().expect("commit p0").continuity_head, Some(1));
@@ -6074,7 +6074,7 @@ fn paired_release_early_edit_pdf_resource_cache_perf() {
             RunUntil::Paused(st) => assert_eq!(st.pages, 0),
             RunUntil::Finished(st) => panic!("finished before EndPreamble: {st:?}"),
         }
-        let _ = retain_paused(&mut pool, &session, &p0);
+        let _ = retain_paused(&mut pool, &session, &mut p0);
         for &page in &[10i32, 20, 25] {
             match p0
                 .try_continue_until(ShippedPageTarget::new(page).unwrap())
@@ -6083,7 +6083,7 @@ fn paired_release_early_edit_pdf_resource_cache_perf() {
                 RunUntil::Paused(st) => assert_eq!(st.pages, page),
                 RunUntil::Finished(st) => panic!("finished before page {page}: {st:?}"),
             }
-            let _ = retain_paused(&mut pool, &session, &p0);
+            let _ = retain_paused(&mut pool, &session, &mut p0);
         }
         let st = p0.try_continue().expect("finish p0");
         assert!(!st.exit_failure && st.pages == 27);

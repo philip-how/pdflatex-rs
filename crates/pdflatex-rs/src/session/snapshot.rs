@@ -15,18 +15,19 @@
 //! Ownership rules:
 //! - `TokenList` (`Rc<[Token]>`), `FontFace`, `ParsedVf` and packet byte
 //!   slices are immutable handles; cloning keeps source sharing.
-//! - `Eqtb.cs` (`CsTable`) is frozen into an immutable `Arc<CsBase>` when a
-//!   `SessionSnapshot` is captured; instantiated branches share that base in
-//!   O(1) while keeping branch-local internings, frozen font-slot allocations,
-//!   and `set_name` overrides in private branch storage. Ordinary runs never
-//!   freeze a shared base.
-//! - Non-main `State.files[1..]` line banks are frozen into immutable
-//!   `State.shared_file_lines` (`Arc<[Arc<[Vec<u8>]>]>`) when a
-//!   `SessionSnapshot` is captured; instantiated branches share those
-//!   read-only lines in O(1) while keeping `FileData.next` cursors, `files[0]`
-//!   (main source) lines, and newly opened branch files private. Ordinary runs
-//!   never freeze shared file lines, and `FormatState::capture` materializes
-//!   them back into `FileData.lines`.
+//! - `Eqtb.cs` (`CsTable`) is frozen in-place on the paused attempt into an
+//!   immutable compact `Arc<CsBase>` before cloning a `SessionSnapshot`; the
+//!   attempt, sibling checkpoints from the same run, and instantiated branches
+//!   share that base in O(1) while keeping branch-local internings, frozen
+//!   font-slot allocations, and `set_name` overrides in private storage.
+//!   Ordinary runs that never take a snapshot never freeze a shared base.
+//! - Non-main `State.files[1..]` line banks are frozen in-place on the paused
+//!   attempt into immutable `State.shared_file_lines` (`Arc<[Arc<[Vec<u8>]>]>`)
+//!   before cloning a `SessionSnapshot`; the attempt, sibling checkpoints, and
+//!   instantiated branches share those read-only lines in O(1) while keeping
+//!   `FileData.next` cursors, `files[0]` (main source) lines, and newly opened
+//!   files private. Ordinary runs never freeze shared file lines, and
+//!   `FormatState::capture` materializes them back into `FileData.lines`.
 //! - `CharInfoStore` is `Rc<RefCell<Vec<CharInfo>>>` and is mutable.  The
 //!   clone keeps one fresh store per source identity, so source `char_base`
 //!   aliases survive and branches cannot mutate each other.  `State.fonts` is
@@ -450,9 +451,20 @@ impl CompileAttempt {
         Ok(self.status)
     }
 
+    /// Freeze the live attempt's immutable prefix (`eqtb.cs`, non-main
+    /// `files[1..]`, and `ObservationLedger`) into shared `Arc` storage before
+    /// cloning a snapshot.  Sibling checkpoints captured from the same attempt
+    /// and all instantiated branches share these read-only banks in O(1) while
+    /// subsequent mutations on the attempt or any branch stay strictly private.
+    fn freeze_shared_prefix(&mut self) {
+        self.vm.state.eqtb.cs.freeze_shared();
+        self.vm.state.freeze_shared_files();
+        self.vm.host.freeze_observation_ledger_shared();
+    }
+
     /// Capture the paused interpreter.  The clone is staged locally; any
     /// refusal leaves the owning attempt paused and fully usable.
-    pub(crate) fn snapshot(&self) -> Result<SessionSnapshot, SnapshotError> {
+    pub(crate) fn snapshot(&mut self) -> Result<SessionSnapshot, SnapshotError> {
         if self.phase != AttemptPhase::Paused {
             return Err(SnapshotError::NotPaused);
         }
@@ -467,6 +479,28 @@ impl CompileAttempt {
             ));
         }
         let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
+        self.vm
+            .host
+            .validate_snapshot_host()
+            .map_err(SnapshotError::Unsupported)?;
+        if let Some(ticket) = &self.continuity {
+            let owner = ticket.handle().borrow();
+            owner
+                .check_publication(ticket)
+                .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
+            if owner.current_world().is_none() {
+                return Err(SnapshotError::Unsupported(
+                    "continuity owner has no verified current world".into(),
+                ));
+            }
+        }
+        // Freeze the attempt's immutable prefix before cloning so sibling
+        // checkpoints from this run (EndPreamble, p1, p2, ...) and every
+        // instantiated branch share read-only CS names, non-main source lines,
+        // and observation-ledger chunks in O(1).  The local directory baseline
+        // is still captured strictly on the clone below so the paused original
+        // stays untouched and later checkpoints observe their own capture time.
+        self.freeze_shared_prefix();
         let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         // The bounded local baseline is captured once, on the snapshot clone,
         // so the paused original stays untouched.  Disabled sessions no-op.
@@ -527,13 +561,6 @@ impl CompileAttempt {
             }
             None => None,
         };
-        // Freeze the snapshot's control-sequence table and observation ledger
-        // into shared immutable storage so every admission and instantiated
-        // branch shares captured read-only data in O(1) while keeping branch
-        // mutations private.
-        vm.state.eqtb.cs.freeze_shared();
-        vm.state.freeze_shared_files();
-        vm.host.freeze_observation_ledger_shared();
         let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
@@ -554,9 +581,9 @@ impl CompileAttempt {
     }
 
     /// Capture one immutable staged replacement from a paused edited branch.
-    /// All source/guard/world/owner checks happen on a clone; failure leaves
-    /// the branch untouched.
-    pub(crate) fn snapshot_staged_replacement(&self) -> Result<SessionSnapshot, SnapshotError> {
+    /// All source/guard/world/owner checks happen before cloning; failure
+    /// leaves the branch untouched.
+    pub(crate) fn snapshot_staged_replacement(&mut self) -> Result<SessionSnapshot, SnapshotError> {
         if self.phase != AttemptPhase::Paused {
             return Err(SnapshotError::NotPaused);
         }
@@ -570,6 +597,7 @@ impl CompileAttempt {
                 "attempt is not a live paused state".into(),
             ));
         }
+        let boundary = self.paused_at.ok_or(SnapshotError::NotPaused)?;
         let branch_token = self
             .branch_token
             .as_ref()
@@ -627,9 +655,13 @@ impl CompileAttempt {
         let head_after = head
             .checked_add(1)
             .ok_or_else(|| SnapshotError::Unsupported("publication head overflow".into()))?;
-        let mut vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
-        let derived = edit::capture_derived_edit_baseline_with_parent(&vm, ticket, parent_revision)
-            .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
+        self.vm
+            .host
+            .validate_snapshot_host()
+            .map_err(SnapshotError::Unsupported)?;
+        let derived =
+            edit::capture_derived_edit_baseline_with_parent(&self.vm, ticket, parent_revision)
+                .map_err(|reason| SnapshotError::Unsupported(format!("derived source: {reason:?}")))?;
         check_revision_child(
             &derived.provenance,
             parent_revision,
@@ -657,13 +689,13 @@ impl CompileAttempt {
             derived.source.raw_len,
             derived.source.raw_sha256,
             derived.current_inode,
-            &vm.job_name,
+            &self.vm.job_name,
         );
         super::continuity::verify_source_request(
             &key,
             ticket.requested_source(),
             &derived.source,
-            &vm.job_name,
+            &self.vm.job_name,
             derived.source.raw_sha256,
         )
         .map_err(|error| SnapshotError::Unsupported(error.to_string()))?;
@@ -690,9 +722,8 @@ impl CompileAttempt {
             world_digest: world.world_digest(),
             main,
         };
-        vm.state.eqtb.cs.freeze_shared();
-        vm.state.freeze_shared_files();
-        vm.host.freeze_observation_ledger_shared();
+        self.freeze_shared_prefix();
+        let vm = deep_clone_vm(&self.vm).map_err(SnapshotError::Unsupported)?;
         let captured_readset = edit::capture_readset_evidence(&vm);
         Ok(SessionSnapshot {
             identity: SnapshotIdentity {
@@ -700,7 +731,7 @@ impl CompileAttempt {
                 cwd: self.session_cwd(),
                 format_sha256: self.session_format_sha256(),
             },
-            boundary: self.paused_at.ok_or(SnapshotError::NotPaused)?,
+            boundary,
             source_arg: self.source_arg.clone(),
             capture_id: Arc::new(()),
             edit_baseline: EditSnapshotBaseline::Available {
@@ -1415,3 +1446,4 @@ fn fingerprint(vm: &Vm) -> String {
     layer.hash(&mut hasher);
     format!("{:016x}", hasher.finish())
 }
+

@@ -1720,7 +1720,368 @@ impl CsTable {
         {
             return;
         }
-        self.base = Some(Arc::new(CsBase::Owned(self.take_owned_table())));
+        if !self.try_freeze_packed() {
+            self.base = Some(Arc::new(CsBase::Owned(self.take_owned_table())));
+        }
+    }
+
+    /// Pack the combined base, overrides, and local entries into one compact
+    /// [`PackedCsTable`] (`3` backing allocations instead of per-name `Vec<u8>`
+    /// allocations).  Rebuilds from reachable spans and active overrides only,
+    /// so dead overwritten spans are never retained across generations and
+    /// `bytes` capacity stays strictly bounded to live reachable bytes.
+    /// Returns `false` without mutating `self` if any 32-bit span or index
+    /// limit would be exceeded.
+    fn try_freeze_packed(&mut self) -> bool {
+        let base_len = self.base_len();
+        let Some(total_slots) = base_len.checked_add(self.names.len()) else {
+            return false;
+        };
+        if total_slots >= PACKED_HASH_EXTRA_BIT as usize {
+            return false;
+        }
+
+        // Fast path: an existing `PackedCsTable` with no `overrides` and no
+        // `extra` entries has zero dead bytes (every byte in `table.bytes` is
+        // referenced by `table.names`), so copying its backing buffers and
+        // appending `self.names` retains no dead spans or stale capacity.
+        let fast_copy_packed = self.overrides.is_empty()
+            && matches!(
+                self.base.as_deref(),
+                Some(CsBase::Packed(table)) if table.extra.is_empty()
+            );
+
+        // Sort overrides by slot index (keeping the last write if any slot
+        // appears more than once) so `0..base_len` resolves cleanly without
+        // retaining dead overwritten spans.
+        let mut sorted_overrides: Vec<(usize, &[u8])> = Vec::new();
+        if !fast_copy_packed && !self.overrides.is_empty() {
+            sorted_overrides.reserve_exact(self.overrides.len());
+            for (index, name) in &self.overrides {
+                if *index >= base_len {
+                    return false;
+                }
+                sorted_overrides.push((*index, name.as_slice()));
+            }
+            sorted_overrides.sort_by_key(|&(index, _)| index);
+            let mut write = 0usize;
+            for read in 0..sorted_overrides.len() {
+                if write > 0 && sorted_overrides[write - 1].0 == sorted_overrides[read].0 {
+                    sorted_overrides[write - 1] = sorted_overrides[read];
+                } else {
+                    sorted_overrides[write] = sorted_overrides[read];
+                    write += 1;
+                }
+            }
+            sorted_overrides.truncate(write);
+        }
+
+        let local_has_key = |key_bytes: &[u8]| -> bool {
+            if self.hash.is_empty() {
+                return false;
+            }
+            let h = CsBuildHasher.hash_one(key_bytes);
+            let names = &self.names;
+            self.hash
+                .find(h, |&local| names[local as usize].as_deref() == Some(key_bytes))
+                .is_some()
+        };
+
+        let final_base_name = |index: usize| -> Option<&[u8]> {
+            if !sorted_overrides.is_empty() {
+                if let Ok(pos) = sorted_overrides.binary_search_by_key(&index, |&(slot, _)| slot) {
+                    return Some(sorted_overrides[pos].1);
+                }
+            }
+            self.base.as_deref().and_then(|base| base.name(index))
+        };
+
+        // Precompute exact reachable byte count before mutating `self`, so
+        // `bytes` never carries dead spans or capacity proportional to
+        // historical overrides.
+        let mut exact_bytes_len = 0usize;
+        if fast_copy_packed {
+            if let Some(CsBase::Packed(table)) = self.base.as_deref() {
+                exact_bytes_len = table.bytes.len();
+            }
+        } else if let Some(base) = self.base.as_deref() {
+            let mut ov_idx = 0usize;
+            for slot in 0..base_len {
+                let slice =
+                    if ov_idx < sorted_overrides.len() && sorted_overrides[ov_idx].0 == slot {
+                        let s = sorted_overrides[ov_idx].1;
+                        ov_idx += 1;
+                        Some(s)
+                    } else {
+                        base.name(slot)
+                    };
+                if let Some(s) = slice {
+                    let Some(next) = exact_bytes_len.checked_add(s.len()) else {
+                        return false;
+                    };
+                    exact_bytes_len = next;
+                }
+            }
+        }
+        for name in self.names.iter().flatten() {
+            let Some(next) = exact_bytes_len.checked_add(name.len()) else {
+                return false;
+            };
+            exact_bytes_len = next;
+        }
+        let mut exact_extra_len = 0usize;
+        if !fast_copy_packed {
+            match self.base.as_deref() {
+                None => {}
+                Some(CsBase::Packed(table)) => {
+                    for &entry in table.hash.iter() {
+                        let (key_bytes, cs) = table.entry_name_and_cs(entry);
+                        if local_has_key(key_bytes) {
+                            continue;
+                        }
+                        if final_base_name(cs.0 as usize) != Some(key_bytes) {
+                            let Some(next) = exact_bytes_len.checked_add(key_bytes.len()) else {
+                                return false;
+                            };
+                            exact_bytes_len = next;
+                            exact_extra_len += 1;
+                        }
+                    }
+                }
+                Some(CsBase::Owned(table)) => {
+                    for (key, &cs) in &table.hash {
+                        let key_bytes = key.as_slice();
+                        if local_has_key(key_bytes) {
+                            continue;
+                        }
+                        if final_base_name(cs.0 as usize) != Some(key_bytes) {
+                            let Some(next) = exact_bytes_len.checked_add(key_bytes.len()) else {
+                                return false;
+                            };
+                            exact_bytes_len = next;
+                            exact_extra_len += 1;
+                        }
+                    }
+                }
+            }
+        }
+        if exact_bytes_len >= u32::MAX as usize || exact_extra_len >= PACKED_HASH_EXTRA_BIT as usize
+        {
+            return false;
+        }
+
+        let base_hash_len = match self.base.as_deref() {
+            None => 0,
+            Some(CsBase::Packed(table)) => table.hash.len(),
+            Some(CsBase::Owned(table)) => table.hash.len(),
+        };
+        let Some(hash_cap) = base_hash_len.checked_add(self.hash.len()) else {
+            return false;
+        };
+
+        let mut bytes = Vec::new();
+        bytes.reserve_exact(exact_bytes_len);
+        let mut names = Vec::new();
+        names.reserve_exact(total_slots);
+        let mut extra: Vec<(PackedSpan, CsId)> = Vec::new();
+        if exact_extra_len > 0 {
+            extra.reserve_exact(exact_extra_len);
+        }
+        let mut hash = hashbrown::HashTable::with_capacity(hash_cap);
+
+        let push_bytes = |bytes: &mut Vec<u8>, slice: &[u8]| -> Option<PackedSpan> {
+            let start = u32::try_from(bytes.len()).ok()?;
+            let len = u32::try_from(slice.len()).ok()?;
+            start.checked_add(len).filter(|&end| end < u32::MAX)?;
+            bytes.extend_from_slice(slice);
+            Some(PackedSpan { start, len })
+        };
+
+        if fast_copy_packed {
+            if let Some(CsBase::Packed(table)) = self.base.as_deref() {
+                bytes.extend_from_slice(&table.bytes);
+                names.extend_from_slice(&table.names);
+            }
+        } else if let Some(base) = self.base.as_deref() {
+            let mut ov_idx = 0usize;
+            for slot in 0..base_len {
+                let slice =
+                    if ov_idx < sorted_overrides.len() && sorted_overrides[ov_idx].0 == slot {
+                        let s = sorted_overrides[ov_idx].1;
+                        ov_idx += 1;
+                        Some(s)
+                    } else {
+                        base.name(slot)
+                    };
+                match slice {
+                    None => names.push(PackedSpan::NONE),
+                    Some(s) => {
+                        let Some(span) = push_bytes(&mut bytes, s) else {
+                            return false;
+                        };
+                        names.push(span);
+                    }
+                }
+            }
+        }
+
+        for name in &self.names {
+            match name {
+                None => names.push(PackedSpan::NONE),
+                Some(slice) => {
+                    let Some(span) = push_bytes(&mut bytes, slice) else {
+                        return false;
+                    };
+                    names.push(span);
+                }
+            }
+        }
+
+        let insert_key = |bytes: &[u8],
+                          names: &[PackedSpan],
+                          extra: &mut Vec<(PackedSpan, CsId)>,
+                          hash: &mut hashbrown::HashTable<u32>,
+                          key_span: PackedSpan,
+                          cs: CsId|
+         -> bool {
+            let key_bytes = key_span.slice(bytes);
+            let slot_span = names[cs.0 as usize];
+            let encoded = if slot_span.is_some() && slot_span.slice(bytes) == key_bytes {
+                cs.0
+            } else {
+                let Ok(extra_idx) = u32::try_from(extra.len()) else {
+                    return false;
+                };
+                if extra_idx >= PACKED_HASH_EXTRA_BIT {
+                    return false;
+                }
+                extra.push((key_span, cs));
+                PACKED_HASH_EXTRA_BIT | extra_idx
+            };
+            let h = CsBuildHasher.hash_one(key_bytes);
+            match hash.entry(
+                h,
+                |&entry| {
+                    let existing = if entry & PACKED_HASH_EXTRA_BIT == 0 {
+                        names[entry as usize].slice(bytes)
+                    } else {
+                        extra[(entry & !PACKED_HASH_EXTRA_BIT) as usize]
+                            .0
+                            .slice(bytes)
+                    };
+                    existing == key_bytes
+                },
+                |&entry| {
+                    let existing = if entry & PACKED_HASH_EXTRA_BIT == 0 {
+                        names[entry as usize].slice(bytes)
+                    } else {
+                        extra[(entry & !PACKED_HASH_EXTRA_BIT) as usize]
+                            .0
+                            .slice(bytes)
+                    };
+                    CsBuildHasher.hash_one(existing)
+                },
+            ) {
+                hashbrown::hash_table::Entry::Occupied(mut occ) => *occ.get_mut() = encoded,
+                hashbrown::hash_table::Entry::Vacant(vac) => {
+                    vac.insert(encoded);
+                }
+            }
+            true
+        };
+
+        match self.base.as_deref() {
+            None => {}
+            Some(CsBase::Packed(table)) => {
+                for &entry in table.hash.iter() {
+                    let (key_bytes, cs) = table.entry_name_and_cs(entry);
+                    if local_has_key(key_bytes) {
+                        continue;
+                    }
+                    let slot_span = names[cs.0 as usize];
+                    let key_span = if slot_span.is_some() && slot_span.slice(&bytes) == key_bytes {
+                        slot_span
+                    } else {
+                        let Some(span) = push_bytes(&mut bytes, key_bytes) else {
+                            return false;
+                        };
+                        span
+                    };
+                    if !insert_key(&bytes, &names, &mut extra, &mut hash, key_span, cs) {
+                        return false;
+                    }
+                }
+            }
+            Some(CsBase::Owned(table)) => {
+                for (key, &cs) in &table.hash {
+                    let key_bytes = key.as_slice();
+                    if local_has_key(key_bytes) {
+                        continue;
+                    }
+                    let slot_span = names[cs.0 as usize];
+                    let key_span = if slot_span.is_some() && slot_span.slice(&bytes) == key_bytes {
+                        slot_span
+                    } else {
+                        let Some(span) = push_bytes(&mut bytes, key_bytes) else {
+                            return false;
+                        };
+                        span
+                    };
+                    if !insert_key(&bytes, &names, &mut extra, &mut hash, key_span, cs) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        for &local in self.hash.iter() {
+            if self.names[local as usize].is_some() {
+                let cs_idx = base_len + local as usize;
+                let key_span = names[cs_idx];
+                if !insert_key(
+                    &bytes,
+                    &names,
+                    &mut extra,
+                    &mut hash,
+                    key_span,
+                    CsId(cs_idx as u32),
+                ) {
+                    return false;
+                }
+            }
+        }
+
+        debug_assert_eq!(bytes.len(), exact_bytes_len);
+        debug_assert_eq!(extra.len(), exact_extra_len);
+
+        self.base = Some(Arc::new(CsBase::Packed(PackedCsTable {
+            bytes,
+            names,
+            extra,
+            hash,
+        })));
+        self.names = Vec::new();
+        self.overrides = Vec::new();
+        self.hash = hashbrown::HashTable::new();
+        true
+    }
+
+    #[cfg(test)]
+    pub(crate) fn is_packed_base(&self) -> bool {
+        matches!(self.base.as_deref(), Some(CsBase::Packed(_)))
+    }
+
+    #[cfg(test)]
+    pub(crate) fn packed_storage_stats(&self) -> Option<(usize, usize, usize, usize)> {
+        match self.base.as_deref() {
+            Some(CsBase::Packed(table)) => Some((
+                table.bytes.len(),
+                table.bytes.capacity(),
+                table.names.len(),
+                table.extra.len(),
+            )),
+            _ => None,
+        }
     }
 
     #[cfg(test)]
@@ -1858,11 +2219,19 @@ impl CsTable {
     fn set_name(&mut self, index: usize, name: &[u8]) {
         let base_len = self.base_len();
         if index < base_len {
-            if let Some((_, existing)) = self.overrides.iter_mut().find(|(slot, _)| *slot == index)
-            {
-                existing.clear();
-                existing.extend_from_slice(name);
-            } else {
+            let matches_base = self
+                .base
+                .as_deref()
+                .is_some_and(|base| base.name(index) == Some(name));
+            if let Some(pos) = self.overrides.iter().position(|(slot, _)| *slot == index) {
+                if matches_base {
+                    self.overrides.swap_remove(pos);
+                } else {
+                    let existing = &mut self.overrides[pos].1;
+                    existing.clear();
+                    existing.extend_from_slice(name);
+                }
+            } else if !matches_base {
                 self.overrides.push((index, name.to_vec()));
             }
             return;
@@ -3588,6 +3957,10 @@ mod tests {
             Some(&b"cmbx10A"[..])
         );
 
+        assert!(
+            big_gen.cs.is_packed_base(),
+            "flattened CsTable base must stay compact PackedCsTable"
+        );
         let mut cap_flat = TokenCapture::new();
         let bytes_flat =
             bincode::serialize(&big_gen.capture_format(&mut cap_flat)).expect("serialize flat");
@@ -3595,6 +3968,251 @@ mod tests {
         let bytes_big_ref = bincode::serialize(&big_ref.capture_format(&mut cap_big_ref))
             .expect("serialize big_ref");
         assert_eq!(bytes_flat, bytes_big_ref);
+    }
+
+    #[test]
+    fn cs_table_freeze_shared_packs_base_and_preserves_overridden_hashed_slot() {
+        let mut eqtb = Eqtb::new();
+        let cs_alpha = eqtb.id_lookup(b"alphaName");
+        let cs_beta = eqtb.id_lookup(b"betaName");
+        eqtb.define_font_identifier(FontId(5), "cmr10");
+
+        // Build an OwnedCsTable-backed reference to verify packed freezing
+        // preserves exact OwnedCsTable semantics even when an already-hashed
+        // slot has its printable name overridden via `set_name`.
+        let mut owned_ref = eqtb.clone();
+        owned_ref.cs.base = Some(Arc::new(CsBase::Owned(owned_ref.cs.take_owned_table())));
+
+        eqtb.cs.freeze_shared();
+        assert!(eqtb.cs.is_packed_base());
+        assert_eq!(eqtb.cs.local_entry_counts(), (0, 0, 0));
+
+        // Override the printable name of an already-hashed slot (`alphaName`)
+        // and exceed FREEZE_FLATTEN_THRESHOLD so a second freeze re-packs the
+        // existing PackedCsTable and must preserve the original lookup key via
+        // `extra` while returning the overridden printable name.
+        eqtb.cs.set_name(cs_alpha.0 as usize, b"alphaPrintable");
+        owned_ref.cs.set_name(cs_alpha.0 as usize, b"alphaPrintable");
+        for i in 0..=FREEZE_FLATTEN_THRESHOLD {
+            let name = format!("packExtraCs{i}");
+            assert_eq!(
+                eqtb.id_lookup(name.as_bytes()),
+                owned_ref.id_lookup(name.as_bytes())
+            );
+        }
+
+        eqtb.cs.freeze_shared();
+        assert!(eqtb.cs.is_packed_base());
+        assert_eq!(eqtb.cs.local_entry_counts(), (0, 0, 0));
+        assert_eq!(eqtb.lookup(b"alphaName"), Some(cs_alpha));
+        assert_eq!(eqtb.lookup(b"alphaPrintable"), None);
+        assert_eq!(eqtb.name(cs_alpha), Some(&b"alphaPrintable"[..]));
+        assert_eq!(eqtb.lookup(b"betaName"), Some(cs_beta));
+        assert_eq!(
+            eqtb.name(CsId((FONT_ID_BASE + 5) as u32)),
+            Some(&b"cmr10"[..])
+        );
+
+        let mut cap_packed = TokenCapture::new();
+        let bytes_packed =
+            bincode::serialize(&eqtb.capture_format(&mut cap_packed)).expect("serialize packed");
+        let mut cap_owned = TokenCapture::new();
+        let bytes_owned = bincode::serialize(&owned_ref.capture_format(&mut cap_owned))
+            .expect("serialize owned_ref");
+        assert_eq!(
+            bytes_packed, bytes_owned,
+            "packed CsBase with overridden hashed slot must match OwnedCsTable FormatEqtb wire bytes"
+        );
+    }
+
+    #[test]
+    fn cs_table_packed_refreeze_bounds_storage_under_repeated_changing_overwrites() {
+        let mut eqtb = Eqtb::new();
+        let hashed_cs = eqtb.id_lookup(b"hashedStableKey");
+        let empty_slot = eqtb.cs.alloc_slot(b"");
+        let long_slot = eqtb.cs.alloc_slot(&vec![b'L'; 16_384]);
+
+        let slot_count = FREEZE_FLATTEN_THRESHOLD + 1;
+        let mut font_slots = Vec::with_capacity(slot_count);
+        for i in 0..slot_count {
+            let mut initial = vec![b'a'; 4096];
+            initial[0..4].copy_from_slice(&(i as u32).to_le_bytes());
+            font_slots.push(eqtb.cs.alloc_slot(&initial));
+        }
+
+        // OwnedCsTable reference to verify exact lookup/name/format parity.
+        let mut owned_ref = eqtb.clone();
+        owned_ref.cs.base = Some(Arc::new(CsBase::Owned(owned_ref.cs.take_owned_table())));
+
+        eqtb.cs.freeze_shared();
+        assert!(eqtb.cs.is_packed_base());
+        let round0_sibling = eqtb.clone();
+        let round0_ptr = round0_sibling.cs.shared_base_ptr().expect("round0 base");
+        let round0_sample = round0_sibling
+            .name(font_slots[slot_count - 1])
+            .expect("round0 name")
+            .to_vec();
+
+        let reachable_bytes = |cs: &CsTable| -> usize {
+            let base = cs.base.as_deref().expect("frozen base");
+            let CsBase::Packed(table) = base else {
+                panic!("expected packed base");
+            };
+            let name_bytes: usize = table
+                .names
+                .iter()
+                .filter(|span| span.is_some())
+                .map(|span| span.len as usize)
+                .sum();
+            let extra_bytes: usize = table
+                .extra
+                .iter()
+                .map(|(span, _)| span.len as usize)
+                .sum();
+            name_bytes + extra_bytes
+        };
+
+        let mut expected_bytes = reachable_bytes(&eqtb.cs);
+        let (len0, cap0, slots0, extra0) = eqtb.cs.packed_storage_stats().expect("packed stats");
+        assert_eq!(len0, expected_bytes);
+        assert_eq!(cap0, expected_bytes);
+        assert_eq!(extra0, 0);
+
+        // 25 generations of 513 changing 4096-byte overwrites + changing
+        // empty/long/hashed-slot overrides: backing len and capacity must stay
+        // strictly bounded to live reachable bytes with zero dead spans.
+        for round in 1..=25u8 {
+            let fill = b'A' + (round % 26);
+            for (i, &slot) in font_slots.iter().enumerate() {
+                let mut payload = vec![fill; 4096];
+                payload[0..4].copy_from_slice(&(i as u32).to_le_bytes());
+                payload[4] = round;
+                eqtb.cs.set_name(slot.0 as usize, &payload);
+                owned_ref.cs.set_name(slot.0 as usize, &payload);
+            }
+            // Alternate empty_slot between "" and a 128-byte string, and shrink
+            // long_slot on odd rounds to verify capacity shrinks back down too.
+            let empty_val: Vec<u8> = if round % 2 == 0 {
+                Vec::new()
+            } else {
+                vec![b'e'; 128]
+            };
+            let long_val: Vec<u8> = if round % 2 == 0 {
+                vec![b'Z'; 16_384]
+            } else {
+                vec![b's'; 32]
+            };
+            eqtb.cs.set_name(empty_slot.0 as usize, &empty_val);
+            owned_ref.cs.set_name(empty_slot.0 as usize, &empty_val);
+            eqtb.cs.set_name(long_slot.0 as usize, &long_val);
+            owned_ref.cs.set_name(long_slot.0 as usize, &long_val);
+
+            // Override a hashed slot's printable name with a changing 512-byte
+            // value (creating 1 `extra` entry for `hashedStableKey`).
+            let hashed_override = vec![b'h' ^ (round & 7); 512];
+            eqtb.cs.set_name(hashed_cs.0 as usize, &hashed_override);
+            owned_ref.cs.set_name(hashed_cs.0 as usize, &hashed_override);
+
+            eqtb.cs.freeze_shared();
+            let (len, cap, slots, extra) = eqtb.cs.packed_storage_stats().expect("packed stats");
+            expected_bytes = reachable_bytes(&eqtb.cs);
+            assert_eq!(slots, slots0);
+            assert_eq!(extra, 1, "round {round}: exactly one extra hash key");
+            assert_eq!(
+                len, expected_bytes,
+                "round {round}: dead spans retained in PackedCsTable::bytes"
+            );
+            assert_eq!(
+                cap, expected_bytes,
+                "round {round}: stale capacity retained in PackedCsTable::bytes"
+            );
+            assert_eq!(eqtb.lookup(b"hashedStableKey"), Some(hashed_cs));
+            assert_eq!(eqtb.name(hashed_cs), Some(hashed_override.as_slice()));
+            assert_eq!(eqtb.name(empty_slot), Some(empty_val.as_slice()));
+            assert_eq!(eqtb.name(long_slot), Some(long_val.as_slice()));
+        }
+
+        // Revert the hashed slot's printable name back to its original lookup
+        // key and trigger one more refreeze: `extra` must drop back to 0 and
+        // the old 512-byte override must be reclaimed.
+        eqtb.cs.set_name(hashed_cs.0 as usize, b"hashedStableKey");
+        owned_ref
+            .cs
+            .set_name(hashed_cs.0 as usize, b"hashedStableKey");
+        for (i, &slot) in font_slots.iter().enumerate() {
+            let mut payload = vec![b'R'; 4096];
+            payload[0..4].copy_from_slice(&(i as u32).to_le_bytes());
+            eqtb.cs.set_name(slot.0 as usize, &payload);
+            owned_ref.cs.set_name(slot.0 as usize, &payload);
+        }
+        eqtb.cs.freeze_shared();
+        let (len, cap, slots, extra) = eqtb.cs.packed_storage_stats().expect("packed stats");
+        let final_reachable = reachable_bytes(&eqtb.cs);
+        assert_eq!(slots, slots0);
+        assert_eq!(extra, 0, "reverted hashed slot must drop extra entry");
+        assert_eq!(len, final_reachable);
+        assert_eq!(cap, final_reachable);
+        assert_eq!(eqtb.lookup(b"hashedStableKey"), Some(hashed_cs));
+        assert_eq!(eqtb.name(hashed_cs), Some(&b"hashedStableKey"[..]));
+
+        // Sibling snapshot from round 0 remained completely isolated.
+        assert_eq!(round0_sibling.cs.shared_base_ptr(), Some(round0_ptr));
+        assert_ne!(eqtb.cs.shared_base_ptr(), Some(round0_ptr));
+        assert_eq!(
+            round0_sibling.name(font_slots[slot_count - 1]),
+            Some(round0_sample.as_slice())
+        );
+        assert_eq!(round0_sibling.name(empty_slot), Some(&b""[..]));
+        assert_eq!(round0_sibling.name(hashed_cs), Some(&b"hashedStableKey"[..]));
+
+        // Exact FormatEqtb wire parity with OwnedCsTable reference.
+        let mut cap_packed = TokenCapture::new();
+        let bytes_packed =
+            bincode::serialize(&eqtb.capture_format(&mut cap_packed)).expect("serialize packed");
+        let mut cap_owned = TokenCapture::new();
+        let bytes_owned = bincode::serialize(&owned_ref.capture_format(&mut cap_owned))
+            .expect("serialize owned");
+        assert_eq!(bytes_packed, bytes_owned);
+    }
+
+    #[test]
+    fn cs_table_packed_refreeze_bounds_storage_under_repeated_identical_overwrites() {
+        let fixed_name = vec![b'n'; 4096];
+        let slot_count = FREEZE_FLATTEN_THRESHOLD + 1;
+        let mut cs = CsTable {
+            base: None,
+            names: vec![Some(fixed_name.clone()); slot_count],
+            overrides: Vec::new(),
+            hash: hashbrown::HashTable::new(),
+        };
+        cs.freeze_shared();
+        let base_ptr = cs.shared_base_ptr().expect("initial packed base");
+        let expected_bytes = slot_count * fixed_name.len();
+        assert_eq!(
+            cs.packed_storage_stats(),
+            Some((expected_bytes, expected_bytes, slot_count, 0))
+        );
+
+        for round in 0..25 {
+            for index in 0..slot_count {
+                cs.set_name(index, &fixed_name);
+            }
+            assert_eq!(
+                cs.local_entry_counts(),
+                (0, 0, 0),
+                "round {round}: identical writes must not record redundant overrides"
+            );
+            cs.freeze_shared();
+            assert_eq!(cs.shared_base_ptr(), Some(base_ptr));
+            assert_eq!(
+                cs.packed_storage_stats(),
+                Some((expected_bytes, expected_bytes, slot_count, 0))
+            );
+            assert_eq!(
+                cs.name(CsId((slot_count - 1) as u32)),
+                Some(fixed_name.as_slice())
+            );
+        }
     }
 
     #[test]

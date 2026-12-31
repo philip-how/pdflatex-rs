@@ -839,7 +839,7 @@ fn snapshot_branch_mutation_does_not_touch_snapshot_or_later_branch() {
 
     let run_dir = root.join("run");
     copy_tree_preserving(&template, &run_dir);
-    let (session, paused) = pause_run(
+    let (session, mut paused) = pause_run(
         &run_dir,
         "main.tex",
         "main",
@@ -1266,7 +1266,7 @@ fn snapshot_shared_file_lines_mid_input_empty_file_and_branch_isolation() {
 
     let run_dir = root.join("run");
     copy_tree_preserving(&template, &run_dir);
-    let (session, attempt) = pause_run(
+    let (session, mut attempt) = pause_run(
         &run_dir,
         "main.tex",
         "main",
@@ -1482,4 +1482,240 @@ fn end_preamble_aux_display_matcher_matches_reference_predicate() {
             );
         }
     }
+}
+
+#[test]
+fn sibling_checkpoints_share_frozen_prefix_isolate_mutations_and_leave_refusals_untouched() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("sibling-prefix-sharing");
+    let template = root.join("template");
+    std::fs::create_dir_all(&template).expect("template");
+    std::fs::write(
+        template.join("helper.tex"),
+        "\\def\\helperMacro{HELPER}\n",
+    )
+    .expect("helper");
+    std::fs::write(
+        template.join("late.tex"),
+        "Late chapter body.\n",
+    )
+    .expect("late");
+    std::fs::write(
+        template.join("main.tex"),
+        concat!(
+            "\\documentclass{article}\n",
+            "\\input{helper.tex}\n",
+            "\\begin{document}\n",
+            "Page one \\helperMacro.\n",
+            "\\clearpage\n",
+            "\\def\\pageTwoOnlyMacro{P2}\\pageTwoOnlyMacro\\ \\input{late.tex}\n",
+            "\\clearpage\n",
+            "Page three end.\n",
+            "\\end{document}\n",
+        ),
+    )
+    .expect("main");
+
+    // Seed warm aux once so EndPreamble is reached cleanly.
+    let seed_dir = root.join("seed");
+    copy_tree_preserving(&template, &seed_dir);
+    let seed_session = open_session(&format, &seed_dir);
+    let mut seed = start(&seed_session, "main.tex", "main");
+    let status = seed.run();
+    assert!(!status.exit_failure, "seed run failed");
+    seed.commit().expect("seed commit");
+    std::fs::copy(seed_dir.join("main.aux"), template.join("main.aux")).expect("copy aux");
+
+    let oracle_dir = root.join("oracle");
+    copy_tree_preserving(&template, &oracle_dir);
+    let (expected, expected_terminal) = clean_run(&oracle_dir, "main.tex", "main");
+
+    let run_dir = root.join("run");
+    copy_tree_preserving(&template, &run_dir);
+    let mut profile = fixed_profile();
+    profile.observation = super::observation::ObservationPolicy::Enabled;
+    let session = Session::new(&format, &run_dir, profile).expect("session");
+    let mut attempt = start(&session, "main.tex", "main");
+
+    // Refusal before pause must leave the attempt completely untouched.
+    assert!(matches!(attempt.snapshot(), Err(SnapshotError::NotPaused)));
+    assert!(attempt.vm().state.shared_file_lines.is_none());
+
+    match attempt
+        .try_run_until(SnapshotBoundary::EndPreamble)
+        .expect("run to EndPreamble")
+    {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 0),
+        RunUntil::Finished(status) => panic!("finished before EndPreamble: {status:?}"),
+    }
+
+    // Refusal while paused (loaded-checkpoint tracking active) must not freeze
+    // the attempt's shared prefix.
+    let pre_refusal_cs = attempt.vm().state.eqtb.cs.shared_base_ptr();
+    attempt.vm_mut().loaded_checkpoint_tracking =
+        crate::LoadedCheckpointTracking::Enabled;
+    assert!(matches!(
+        attempt.snapshot(),
+        Err(SnapshotError::Unsupported(_))
+    ));
+    assert_eq!(attempt.vm().state.eqtb.cs.shared_base_ptr(), pre_refusal_cs);
+    assert!(attempt.vm().state.shared_file_lines.is_none());
+    assert_eq!(
+        attempt
+            .vm()
+            .host
+            .observation_ledger()
+            .expect("ledger")
+            .shared_prefix_len_for_test(),
+        0
+    );
+    attempt.vm_mut().loaded_checkpoint_tracking =
+        crate::LoadedCheckpointTracking::Disabled;
+
+    // First checkpoint: freezes the live attempt in-place before cloning.
+    let snap_pre = attempt.snapshot().expect("EndPreamble snapshot");
+    let pre_cs_ptr = snap_pre
+        .captured_vm()
+        .state
+        .eqtb
+        .cs
+        .shared_base_ptr()
+        .expect("packed cs base");
+    assert!(snap_pre.captured_vm().state.eqtb.cs.is_packed_base());
+    assert_eq!(
+        attempt.vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr),
+        "live attempt must share the frozen CsBase with its checkpoint"
+    );
+    let pre_files = snap_pre
+        .captured_vm()
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("shared non-main file lines");
+    let attempt_files = attempt
+        .vm()
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("attempt shared file lines");
+    assert!(std::sync::Arc::ptr_eq(pre_files, attempt_files));
+    assert!(
+        attempt
+            .vm()
+            .host
+            .observation_ledger()
+            .expect("attempt ledger")
+            .local_baseline()
+            .is_none(),
+        "live attempt must keep local_baseline unset"
+    );
+    assert!(
+        snap_pre
+            .captured_vm()
+            .host
+            .observation_ledger()
+            .expect("snap_pre ledger")
+            .local_baseline()
+            .is_some(),
+        "snapshot must capture its own local_baseline"
+    );
+    assert!(
+        snap_pre
+            .captured_vm()
+            .host
+            .observation_ledger()
+            .expect("snap_pre ledger")
+            .shares_prefix_with_for_test(
+                attempt
+                    .vm()
+                    .host
+                    .observation_ledger()
+                    .expect("attempt ledger")
+            ),
+        "live attempt and EndPreamble snapshot must share ObservationLedger prefix"
+    );
+
+    // Continue the live attempt to page 1 and page 2 (which defines
+    // `\pageTwoOnlyMacro` and opens a new `\input{late.tex}` file).
+    let p1_target = super::snapshot::ShippedPageTarget::new(1).unwrap();
+    match attempt.try_continue_until(p1_target).expect("continue to p1") {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 1),
+        RunUntil::Finished(status) => panic!("finished before p1: {status:?}"),
+    }
+    let snap_p1 = attempt.snapshot().expect("p1 snapshot");
+
+    let p2_target = super::snapshot::ShippedPageTarget::new(2).unwrap();
+    match attempt.try_continue_until(p2_target).expect("continue to p2") {
+        RunUntil::Paused(status) => assert_eq!(status.pages, 2),
+        RunUntil::Finished(status) => panic!("finished before p2: {status:?}"),
+    }
+    let snap_p2 = attempt.snapshot().expect("p2 snapshot");
+
+    // All three sibling checkpoints share the same packed CsBase and earlier
+    // non-main file-line Arcs, while new files/CSes remain strictly isolated.
+    assert_eq!(
+        snap_p1.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr)
+    );
+    assert_eq!(
+        snap_p2.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr)
+    );
+    assert!(snap_pre
+        .captured_vm()
+        .state
+        .eqtb
+        .lookup(b"pageTwoOnlyMacro")
+        .is_none());
+    assert!(snap_p1
+        .captured_vm()
+        .state
+        .eqtb
+        .lookup(b"pageTwoOnlyMacro")
+        .is_none());
+    assert!(snap_p2
+        .captured_vm()
+        .state
+        .eqtb
+        .lookup(b"pageTwoOnlyMacro")
+        .is_some());
+
+    let p2_files = snap_p2
+        .captured_vm()
+        .state
+        .shared_file_lines
+        .as_ref()
+        .expect("p2 shared files");
+    assert!(p2_files.len() > pre_files.len(), "late.tex opened on page 2");
+    for idx in 0..pre_files.len() {
+        assert!(
+            std::sync::Arc::ptr_eq(&pre_files[idx], &p2_files[idx]),
+            "non-main file slot {idx} must be shared across sibling checkpoints"
+        );
+    }
+
+    // Continuing independent branches from snap_pre, snap_p1, snap_p2 and the
+    // live attempt must all produce byte-identical outputs matching the clean
+    // reference run.
+    let pre_fp_before = snap_pre.fingerprint();
+    for (label, snap) in [("pre", &snap_pre), ("p1", &snap_p1), ("p2", &snap_p2)] {
+        let mut branch = snap.instantiate(&session).expect("instantiate branch");
+        branch.try_continue().expect("continue branch");
+        assert_eq!(terminal(&branch), expected_terminal, "terminal mismatch from {label}");
+        let branch_outputs = artifacts(&mut branch);
+        assert_same_artifacts(&expected, &branch_outputs, label);
+        branch.discard();
+    }
+    assert_eq!(snap_pre.fingerprint(), pre_fp_before);
+
+    attempt.try_continue().expect("continue live attempt");
+    assert_eq!(terminal(&attempt), expected_terminal);
+    let live_outputs = artifacts(&mut attempt);
+    assert_same_artifacts(&expected, &live_outputs, "live attempt");
+    attempt.commit().expect("commit live attempt");
+
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -574,7 +574,7 @@ impl SnapshotRetention {
     /// is changed; the set remains bounded by the pool capacity.
     pub(crate) fn capture_staged(
         &mut self,
-        branch: &CompileAttempt,
+        branch: &mut CompileAttempt,
     ) -> Result<(), StageError> {
         let snapshot = branch
             .snapshot_staged_replacement()

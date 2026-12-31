@@ -3422,7 +3422,7 @@ enum FreshRunOutcome {
 fn retain_best_effort(
     pool: &mut SnapshotRetention,
     session: &Session,
-    attempt: &CompileAttempt,
+    attempt: &mut CompileAttempt,
 ) -> bool {
     if let Ok(snap) = attempt.snapshot() {
         return pool.retain(session, Arc::new(snap)).is_ok();
@@ -3472,7 +3472,7 @@ fn run_fresh_to_target(
                     };
                 }
                 if status.pages == 0 {
-                    has_end_preamble = retain_best_effort(&mut pool, session, &attempt);
+                    has_end_preamble = retain_best_effort(&mut pool, session, &mut attempt);
                 }
             }
             Ok(RunUntil::Finished(status)) => {
@@ -3542,13 +3542,13 @@ fn run_fresh_to_target(
                     };
                 }
                 if status.pages < target_page.get() {
-                    retain_best_effort(&mut pool, session, &attempt);
+                    retain_best_effort(&mut pool, session, &mut attempt);
                 } else {
                     // Reached exact target_page. Retain only if the pause
                     // boundary itself matches target_page (not an overshoot of
                     // an earlier checkpoint).
                     if cp == target_page {
-                        retain_best_effort(&mut pool, session, &attempt);
+                        retain_best_effort(&mut pool, session, &mut attempt);
                     }
                     break;
                 }

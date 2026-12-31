@@ -103,7 +103,7 @@ fn continue_to(owner: &mut CompileAttempt, pages: i32) {
     }
 }
 
-fn capture(owner: &CompileAttempt) -> Arc<SessionSnapshot> {
+fn capture(owner: &mut CompileAttempt) -> Arc<SessionSnapshot> {
     Arc::new(owner.snapshot().expect("snapshot"))
 }
 
@@ -146,7 +146,7 @@ fn retention_ordinary_path_has_no_run_token_or_continuity() {
     assert!(attempt.lineage().is_none());
     assert!(attempt.run_token().is_none());
     pause(&mut attempt, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&attempt);
+    let snapshot = capture(&mut attempt);
     assert!(snapshot.lineage().is_none());
     assert!(snapshot.run_token().is_none());
     assert!(snapshot.continuity.is_none());
@@ -168,7 +168,7 @@ fn retention_continuity_runs_are_original_tokens_and_new_start_is_a_new_run() {
     let first_run = first.run_token().expect("first run").clone();
     assert!(first.lineage().expect("lineage").is_original());
     pause(&mut first, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&first);
+    let snapshot = capture(&mut first);
     assert!(snapshot.run_token().expect("snapshot run").same(&first_run));
     assert!(snapshot.lineage().expect("snapshot lineage").is_original());
 
@@ -194,7 +194,7 @@ fn retention_edited_branch_is_flagged_descendant_and_capture_refuses() {
     let mut original = session.start(disk_request()).expect("continuity start");
     let original_run = original.run_token().expect("run").clone();
     pause(&mut original, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&original);
+    let snapshot = capture(&mut original);
 
     let source = std::fs::read_to_string(run.join("main.tex")).expect("source");
     std::fs::write(
@@ -208,7 +208,7 @@ fn retention_edited_branch_is_flagged_descendant_and_capture_refuses() {
     let admission = snapshot
         .admit_main_suffix_edit(&session, EditedInput::Disk)
         .expect("admission");
-    let branch = snapshot
+    let mut branch = snapshot
         .instantiate_edited(admission)
         .expect("edited branch");
     assert!(branch.run_token().expect("branch run").same(&original_run));
@@ -238,7 +238,7 @@ fn retention_retains_original_snapshot_and_refuses_ordinary_snapshot() {
     let ordinary = Session::new(&format, &run, plain_profile()).expect("ordinary session");
     let mut ordinary_attempt = ordinary.start(disk_request()).expect("ordinary start");
     pause(&mut ordinary_attempt, SnapshotBoundary::AfterFirstShipout);
-    let ordinary_snapshot = capture(&ordinary_attempt);
+    let ordinary_snapshot = capture(&mut ordinary_attempt);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     assert!(matches!(
         pool.retain(&ordinary, ordinary_snapshot),
@@ -251,7 +251,7 @@ fn retention_retains_original_snapshot_and_refuses_ordinary_snapshot() {
     let mut original = session.start(disk_request()).expect("continuity start");
     let run_token = original.run_token().expect("run").clone();
     pause(&mut original, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&original);
+    let snapshot = capture(&mut original);
     let outcome = pool
         .retain(&session, Arc::clone(&snapshot))
         .expect("retain original");
@@ -283,9 +283,9 @@ fn retention_capacity_one_evicts_fifo_and_keeps_ids_monotonic() {
     let session = open_continuity(&format, &run);
     let mut owner = session.start(disk_request()).expect("start");
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
+    let first = capture(&mut owner);
     continue_to(&mut owner, 2);
-    let second = capture(&owner);
+    let second = capture(&mut owner);
 
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
     let first_id = match pool.retain(&session, first).expect("first retain") {
@@ -320,14 +320,14 @@ fn retention_wrong_session_and_new_run_are_typed() {
     let session = open_continuity(&format, &run);
     let mut owner = session.start(disk_request()).expect("start");
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
+    let first = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(4).unwrap());
     pool.retain(&session, first).expect("retain first");
 
     let other = open_continuity(&format, &run);
     let mut other_owner = other.start(disk_request()).expect("other start");
     pause(&mut other_owner, SnapshotBoundary::AfterFirstShipout);
-    let other_snapshot = capture(&other_owner);
+    let other_snapshot = capture(&mut other_owner);
     assert!(matches!(
         pool.retain(&other, other_snapshot),
         Err(RetainError::DifferentSession)
@@ -340,7 +340,7 @@ fn retention_wrong_session_and_new_run_are_typed() {
     // run; retain must not mix the runs even with identical bytes.
     let mut new_owner = session.start(disk_request()).expect("new run owner");
     pause(&mut new_owner, SnapshotBoundary::AfterFirstShipout);
-    let new_snapshot = capture(&new_owner);
+    let new_snapshot = capture(&mut new_owner);
     assert!(matches!(
         pool.retain(&session, new_snapshot),
         Err(RetainError::DifferentRun)
@@ -366,9 +366,9 @@ fn retention_cross_pool_ids_and_id_overflow_are_typed() {
     let session = open_continuity(&format, &run);
     let mut owner = session.start(disk_request()).expect("start");
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
+    let first = capture(&mut owner);
     continue_to(&mut owner, 2);
-    let second = capture(&owner);
+    let second = capture(&mut owner);
 
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     let first_id = match pool.retain(&session, Arc::clone(&first)).expect("first") {
@@ -409,7 +409,7 @@ fn retention_clear_resets_affinity_but_keeps_monotonic_ids_and_leases() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&owner);
+    let snapshot = capture(&mut owner);
     let fingerprint = snapshot.fingerprint();
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     let id = match pool
@@ -467,7 +467,7 @@ fn retention_selection_request_and_prefix_refusals_are_typed() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&owner);
+    let snapshot = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     pool.retain(&session, snapshot).expect("retain");
     owner.try_continue().expect("finish original");
@@ -525,9 +525,9 @@ fn retention_selection_success_uses_full_admission_and_survives_remove() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let early = capture(&owner);
+    let early = capture(&mut owner);
     continue_to(&mut owner, 2);
-    let late = capture(&owner);
+    let late = capture(&mut owner);
     let early_fingerprint = early.fingerprint();
     let late_fingerprint = late.fingerprint();
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
@@ -598,7 +598,7 @@ fn retention_wrong_session_new_run_and_ordinary_selection_are_typed() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&owner);
+    let snapshot = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     pool.retain(&session, snapshot).expect("retain");
 
@@ -644,9 +644,9 @@ fn retention_selected_lease_survives_capacity_eviction() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
+    let first = capture(&mut owner);
     continue_to(&mut owner, 2);
-    let second = capture(&owner);
+    let second = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
     let first_id = match pool.retain(&session, first).expect("first retain") {
         RetainOutcome::Retained { id, .. } => id,
@@ -697,7 +697,7 @@ fn retention_same_bytes_selection_keeps_no_unread_suffix_refusal() {
     let mut owner = session.start(disk_request()).expect("start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&owner);
+    let snapshot = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     pool.retain(&session, snapshot.clone()).expect("retain");
     owner.try_continue().expect("finish original");
@@ -736,7 +736,7 @@ fn retention_request_digest_mismatch_is_not_an_epoch_advice() {
         .expect("memory start");
     let run_token = owner.run_token().expect("run").clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snapshot = capture(&owner);
+    let snapshot = capture(&mut owner);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     pool.retain(&session, snapshot.clone()).expect("retain");
     owner.try_continue().expect("finish original");
@@ -802,7 +802,7 @@ fn retention_affinity_mutations_are_typed_before_any_insertion() {
     let session = open_continuity(&format, &run);
     let mut owner = session.start(disk_request()).expect("start");
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
+    let first = capture(&mut owner);
     continue_to(&mut owner, 2);
     let mut second = owner.snapshot().expect("second snapshot");
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
@@ -865,8 +865,8 @@ fn retention_same_prefix_double_capture_prefers_newer_id_and_agrees() {
     let mut owner = session.start(disk_request()).unwrap();
     let run_token = owner.run_token().unwrap().clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let first = capture(&owner);
-    let second = capture(&owner);
+    let first = capture(&mut owner);
+    let second = capture(&mut owner);
     assert!(!Arc::ptr_eq(&first.capture_id, &second.capture_id));
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
     let first_id = match pool.retain(&session, Arc::clone(&first)).unwrap() {
@@ -926,7 +926,7 @@ fn retention_remove_all_keeps_run_affinity_until_clear_then_new_run_selects() {
     let mut old_owner = session.start(disk_request()).unwrap();
     pause(&mut old_owner, SnapshotBoundary::AfterFirstShipout);
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(2).unwrap());
-    let old_id = match pool.retain(&session, capture(&old_owner)).unwrap() {
+    let old_id = match pool.retain(&session, capture(&mut old_owner)).unwrap() {
         RetainOutcome::Retained { id, .. } => id,
         _ => panic!("old capture"),
     };
@@ -936,7 +936,7 @@ fn retention_remove_all_keeps_run_affinity_until_clear_then_new_run_selects() {
     let mut new_owner = session.start(disk_request()).unwrap();
     let new_run = new_owner.run_token().unwrap().clone();
     pause(&mut new_owner, SnapshotBoundary::AfterFirstShipout);
-    let new_snapshot = capture(&new_owner);
+    let new_snapshot = capture(&mut new_owner);
     assert!(matches!(
         pool.retain(&session, Arc::clone(&new_snapshot)),
         Err(RetainError::DifferentRun)
@@ -979,7 +979,7 @@ fn retention_unknown_owner_refuses_without_mutating_pool_or_counters() {
     let mut owner = session.start(disk_request()).unwrap();
     let run_token = owner.run_token().unwrap().clone();
     pause(&mut owner, SnapshotBoundary::AfterFirstShipout);
-    let snap = capture(&owner);
+    let snap = capture(&mut owner);
     let fingerprint = snap.fingerprint();
     let mut pool = super::retention::SnapshotRetention::new(NonZeroUsize::new(1).unwrap());
     pool.retain(&session, Arc::clone(&snap)).unwrap();

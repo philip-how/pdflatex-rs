@@ -1020,8 +1020,9 @@ fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
     let root = scratch("shared-cs-table-isolation");
     let template = build_article_template(&format, &root);
 
-    // Capture may flatten local names into a new immutable prefix. The
-    // original attempt should keep the prefix it loaded from the format.
+    // Capture freezes the paused attempt's immutable prefix in place before
+    // cloning, so the attempt and its captured snapshot share the same packed
+    // Arc<CsBase> while keeping subsequent mutations isolated.
     let ordinary_dir = root.join("ordinary");
     super::snapshot_tests::copy_tree_preserving(&template, &ordinary_dir);
     let ordinary_session = Session::new(
@@ -1048,23 +1049,27 @@ fn shared_cs_table_snapshot_isolation_continuation_and_pixel_parity() {
         RunUntil::Paused(status) => assert_eq!(status.pages, 0),
         RunUntil::Finished(status) => panic!("finished early: {status:?}"),
     }
-    let original_prefix = ordinary.vm().state.eqtb.cs.shared_base_ptr().unwrap();
+    let _original_prefix = ordinary.vm().state.eqtb.cs.shared_base_ptr().unwrap();
     let snap = ordinary.snapshot().expect("snapshot");
-    let _snap_ptr = snap
+    let snap_ptr = snap
         .captured_vm()
         .state
         .eqtb
         .cs
         .shared_base_ptr()
         .expect("captured snapshot must freeze shared CsTable base");
+    assert!(
+        snap.captured_vm().state.eqtb.cs.is_packed_base(),
+        "frozen CsTable base must use compact PackedCsTable"
+    );
     assert_eq!(
         snap.captured_vm().state.eqtb.cs.local_entry_counts(),
         (0, 0, 0)
     );
     assert_eq!(
         ordinary.vm().state.eqtb.cs.shared_base_ptr(),
-        Some(original_prefix),
-        "snapshot capture must leave the live attempt's prefix in place"
+        Some(snap_ptr),
+        "live attempt and captured snapshot must share the frozen CsTable prefix"
     );
     let snap_fp_before = snap.fingerprint();
     drop(ordinary);

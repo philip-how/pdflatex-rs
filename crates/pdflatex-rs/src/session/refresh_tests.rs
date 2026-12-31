@@ -324,7 +324,7 @@ fn refresh_promoted_preamble_parentage_requires_live_g1_parent() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     let original_witness = pool
         .affinity_revision_for_test()
         .expect("g0 pool revision")
@@ -423,13 +423,13 @@ fn refresh_promoted_preamble_parentage_requires_live_g1_parent() {
         Some(&original_witness)
     );
     assert!(matches!(
-        pool.capture_staged(&negative),
+        pool.capture_staged(&mut negative),
         Err(super::retention::StageError::DifferentBranch)
     ));
     negative.discard();
     // Root correction: stage the DERIVED PREAMBLE immediately while the
     // branch is still paused at its selected preamble.
-    pool.capture_staged(&branch)
+    pool.capture_staged(&mut branch)
         .expect("stage derived preamble immediately");
     let preamble_entry = pool
         .staged_revision_for_test()
@@ -451,7 +451,7 @@ fn refresh_promoted_preamble_parentage_requires_live_g1_parent() {
         other => panic!("derived preamble provenance: {other:?}"),
     }
     continue_owner(&mut branch, 1);
-    pool.capture_staged(&branch).expect("stage page1");
+    pool.capture_staged(&mut branch).expect("stage page1");
     assert_eq!(
         pool.staged_revision_for_test(),
         Some(&preamble_entry),
@@ -1089,9 +1089,9 @@ fn g1_staged_fixture(
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let _pre = retain_one(&mut pool, &session, &owner);
+    let _pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 1);
-    retain_one(&mut pool, &session, &owner);
+    retain_one(&mut pool, &session, &mut owner);
     owner.try_continue().expect("finish P0");
     owner.commit().expect("P0 commit");
 
@@ -1111,9 +1111,9 @@ fn g1_staged_fixture(
     let mut branch = selected.instantiate().expect("early1 branch");
     pool.begin_staged(&session, &branch)
         .expect("early1 begin staged");
-    pool.capture_staged(&branch).expect("early1 preamble");
+    pool.capture_staged(&mut branch).expect("early1 preamble");
     continue_owner(&mut branch, 1);
-    pool.capture_staged(&branch).expect("early1 page1");
+    pool.capture_staged(&mut branch).expect("early1 page1");
     branch.try_continue().expect("finish early1");
     let committed = branch.commit().expect("early1 commit");
     pool.promote_staged(&session, &committed)
@@ -1136,9 +1136,9 @@ fn g1_staged_fixture(
     let mut branch = selected.instantiate().expect("early2 branch");
     pool.begin_staged(&session, &branch)
         .expect("early2 begin staged");
-    pool.capture_staged(&branch).expect("early2 preamble");
+    pool.capture_staged(&mut branch).expect("early2 preamble");
     continue_owner(&mut branch, 1);
-    pool.capture_staged(&branch).expect("early2 page1");
+    pool.capture_staged(&mut branch).expect("early2 page1");
     branch.try_continue().expect("finish early2");
     let committed = branch.commit().expect("early2 commit");
     assert_eq!(committed.continuity_head, Some(3));
@@ -1287,11 +1287,11 @@ fn staged_small_fixture(
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 1);
-    let _page1 = retain_one(&mut pool, &session, &owner);
+    let _page1 = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 2);
-    let _page2 = retain_one(&mut pool, &session, &owner);
+    let _page2 = retain_one(&mut pool, &session, &mut owner);
     owner.try_continue().expect("finish P0");
     owner.commit().expect("P0 commit");
     let early = String::from_utf8(source)
@@ -1308,7 +1308,7 @@ fn staged_small_fixture(
     let mut branch = pre.1.instantiate_edited(admission).expect("edited branch");
     pool.begin_staged(&session, &branch).expect("begin staged");
     continue_owner(&mut branch, 1);
-    pool.capture_staged(&branch).expect("stage page1");
+    pool.capture_staged(&mut branch).expect("stage page1");
     branch.try_continue().expect("finish edited branch");
     let committed = branch.commit().expect("edited commit");
     Some((root, session, pool, committed))
@@ -1327,7 +1327,7 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     let early = String::from_utf8(source)
         .expect("utf8")
         .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
@@ -1362,7 +1362,7 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
         });
     }
     let missing = pool
-        .capture_staged(&branch)
+        .capture_staged(&mut branch)
         .expect_err("missing ledger read");
     assert!(
         format!("{missing:?}").contains("DerivedObservationClosure"),
@@ -1383,7 +1383,7 @@ fn refresh_guard_only_late_receipts_must_be_ledger_closed() {
         });
     }
     let unread = pool
-        .capture_staged(&branch)
+        .capture_staged(&mut branch)
         .expect_err("unread late resource");
     assert!(
         format!("{unread:?}").contains("DerivedObservationClosure"),
@@ -1409,11 +1409,11 @@ fn refresh_staged_lifecycle_capacity_cancel_and_single_active() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 1);
-    let _page1 = retain_one(&mut pool, &session, &owner);
+    let _page1 = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 2);
-    let _page2 = retain_one(&mut pool, &session, &owner);
+    let _page2 = retain_one(&mut pool, &session, &mut owner);
     let early = String::from_utf8(source)
         .expect("utf8")
         .replace("PAGE-02 marker text.", "PAGE-02 earlier text.");
@@ -1433,7 +1433,7 @@ fn refresh_staged_lifecycle_capacity_cancel_and_single_active() {
     ));
     for page in 1..=4 {
         continue_owner(&mut branch, page);
-        pool.capture_staged(&branch).expect("capture staged");
+        pool.capture_staged(&mut branch).expect("capture staged");
     }
     assert_eq!(pool.staged_len(), 4);
     let before_capacity = pool
@@ -1442,7 +1442,7 @@ fn refresh_staged_lifecycle_capacity_cancel_and_single_active() {
         .clone();
     continue_owner(&mut branch, 5);
     assert!(matches!(
-        pool.capture_staged(&branch),
+        pool.capture_staged(&mut branch),
         Err(super::retention::StageError::Capacity)
     ));
     assert_eq!(pool.staged_len(), 4);
@@ -1574,11 +1574,11 @@ fn refresh_wrong_branch_seal_preserves_old_pool_and_live_head() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 1);
-    let _page1 = retain_one(&mut pool, &session, &owner);
+    let _page1 = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 2);
-    let _page2 = retain_one(&mut pool, &session, &owner);
+    let _page2 = retain_one(&mut pool, &session, &mut owner);
     let old_fingerprints = vec![
         pre.1.fingerprint(),
         _page1.1.fingerprint(),
@@ -1604,9 +1604,9 @@ fn refresh_wrong_branch_seal_preserves_old_pool_and_live_head() {
     pool.begin_staged(&session, &branch_a)
         .expect("begin staged");
     continue_owner(&mut branch_a, 1);
-    pool.capture_staged(&branch_a).expect("stage A page1");
+    pool.capture_staged(&mut branch_a).expect("stage A page1");
     assert!(matches!(
-        pool.capture_staged(&branch_b),
+        pool.capture_staged(&mut branch_b),
         Err(super::retention::StageError::DifferentBranch)
     ));
     branch_b.try_continue().expect("finish branch B");
@@ -1671,13 +1671,13 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 10);
-    let _ten = retain_one(&mut pool, &session, &owner);
+    let _ten = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 20);
-    let _twenty = retain_one(&mut pool, &session, &owner);
+    let _twenty = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 25);
-    let _twentyfive = retain_one(&mut pool, &session, &owner);
+    let _twentyfive = retain_one(&mut pool, &session, &mut owner);
     assert_eq!(pool.len(), 4);
 
     let p0_oracle_dir = root.join("oracle-p0");
@@ -1718,11 +1718,11 @@ fn refresh_real_02010_early_stage_promote_late_selects_new_page() {
     pool.begin_staged(&session, &branch)
         .expect("02010 begin staged");
     continue_owner(&mut branch, 10);
-    pool.capture_staged(&branch).expect("02010 stage page10");
+    pool.capture_staged(&mut branch).expect("02010 stage page10");
     continue_owner(&mut branch, 20);
-    pool.capture_staged(&branch).expect("02010 stage page20");
+    pool.capture_staged(&mut branch).expect("02010 stage page20");
     continue_owner(&mut branch, 25);
-    pool.capture_staged(&branch).expect("02010 stage page25");
+    pool.capture_staged(&mut branch).expect("02010 stage page25");
     branch.try_continue().expect("finish 02010 early branch");
     let early_artifacts = super::snapshot_tests::artifacts(&mut branch);
     let early_terminal = super::snapshot_tests::terminal(&branch);
@@ -1807,13 +1807,13 @@ fn refresh_real_02010_two_promotions_selects_new_c2_page25() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 10);
-    retain_one(&mut pool, &session, &owner);
+    retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 20);
-    retain_one(&mut pool, &session, &owner);
+    retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 25);
-    retain_one(&mut pool, &session, &owner);
+    retain_one(&mut pool, &session, &mut owner);
     assert_eq!(pool.len(), 4);
 
     let mut aux_facts = String::new();
@@ -1861,14 +1861,14 @@ fn refresh_real_02010_two_promotions_selects_new_c2_page25() {
     let mut early1_branch = selected.instantiate().expect("early1 branch");
     pool.begin_staged(&session, &early1_branch)
         .expect("early1 begin staged");
-    pool.capture_staged(&early1_branch)
+    pool.capture_staged(&mut early1_branch)
         .expect("early1 derived preamble");
     continue_owner(&mut early1_branch, 10);
-    pool.capture_staged(&early1_branch).expect("early1 page10");
+    pool.capture_staged(&mut early1_branch).expect("early1 page10");
     continue_owner(&mut early1_branch, 20);
-    pool.capture_staged(&early1_branch).expect("early1 page20");
+    pool.capture_staged(&mut early1_branch).expect("early1 page20");
     continue_owner(&mut early1_branch, 25);
-    pool.capture_staged(&early1_branch).expect("early1 page25");
+    pool.capture_staged(&mut early1_branch).expect("early1 page25");
     assert_eq!(pool.staged_len(), 4);
     early1_branch.try_continue().expect("finish early1");
     let early1_artifacts = super::snapshot_tests::artifacts(&mut early1_branch);
@@ -1964,14 +1964,14 @@ fn refresh_real_02010_two_promotions_selects_new_c2_page25() {
     let mut early2_branch = selected.instantiate().expect("early2 branch");
     pool.begin_staged(&session, &early2_branch)
         .expect("early2 begin staged");
-    pool.capture_staged(&early2_branch)
+    pool.capture_staged(&mut early2_branch)
         .expect("early2 derived preamble");
     continue_owner(&mut early2_branch, 10);
-    pool.capture_staged(&early2_branch).expect("early2 page10");
+    pool.capture_staged(&mut early2_branch).expect("early2 page10");
     continue_owner(&mut early2_branch, 20);
-    pool.capture_staged(&early2_branch).expect("early2 page20");
+    pool.capture_staged(&mut early2_branch).expect("early2 page20");
     continue_owner(&mut early2_branch, 25);
-    pool.capture_staged(&early2_branch).expect("early2 page25");
+    pool.capture_staged(&mut early2_branch).expect("early2 page25");
     assert_eq!(pool.staged_len(), 4);
     early2_branch.try_continue().expect("finish early2");
     let early2_artifacts = super::snapshot_tests::artifacts(&mut early2_branch);
@@ -2067,13 +2067,13 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
     let mut original = Vec::new();
 
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    original.push(retain_one(&mut pool, &session, &owner));
+    original.push(retain_one(&mut pool, &session, &mut owner));
     continue_owner(&mut owner, 10);
-    original.push(retain_one(&mut pool, &session, &owner));
+    original.push(retain_one(&mut pool, &session, &mut owner));
     continue_owner(&mut owner, 20);
-    original.push(retain_one(&mut pool, &session, &owner));
+    original.push(retain_one(&mut pool, &session, &mut owner));
     continue_owner(&mut owner, 25);
-    original.push(retain_one(&mut pool, &session, &owner));
+    original.push(retain_one(&mut pool, &session, &mut owner));
     assert_eq!(pool.len(), 4);
     let original_fingerprints: Vec<_> = original
         .iter()
@@ -2131,14 +2131,14 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         .expect("begin staged set");
     assert_eq!(pool.staged_parent_revision_for_test(), Some(&original_witness));
     assert_eq!(branch.status().pages, 0);
-    pool.capture_staged(&branch)
+    pool.capture_staged(&mut branch)
         .expect("stage derived preamble immediately");
     continue_owner(&mut branch, 10);
-    pool.capture_staged(&branch).expect("stage page10");
+    pool.capture_staged(&mut branch).expect("stage page10");
     continue_owner(&mut branch, 20);
-    pool.capture_staged(&branch).expect("stage page20");
+    pool.capture_staged(&mut branch).expect("stage page20");
     continue_owner(&mut branch, 25);
-    pool.capture_staged(&branch).expect("stage page25");
+    pool.capture_staged(&mut branch).expect("stage page25");
     assert_eq!(pool.staged_len(), 4);
     let c1_revision = pool
         .staged_revision_for_test()
@@ -2356,14 +2356,14 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
         .expect("exact g1 parent opens early2 staging");
     assert_eq!(pool.staged_parent_revision_for_test(), Some(&installed_g1));
     assert_eq!(second.status().pages, 0);
-    pool.capture_staged(&second)
+    pool.capture_staged(&mut second)
         .expect("stage derived C2 preamble immediately");
     continue_owner(&mut second, 10);
-    pool.capture_staged(&second).expect("stage C2 page10");
+    pool.capture_staged(&mut second).expect("stage C2 page10");
     continue_owner(&mut second, 20);
-    pool.capture_staged(&second).expect("stage C2 page20");
+    pool.capture_staged(&mut second).expect("stage C2 page20");
     continue_owner(&mut second, 25);
-    pool.capture_staged(&second).expect("stage C2 page25");
+    pool.capture_staged(&mut second).expect("stage C2 page25");
     assert_eq!(pool.staged_len(), 4);
     let c2_revision = pool
         .staged_revision_for_test()
@@ -2603,7 +2603,7 @@ fn refresh_green_stages_early_branch_promotes_and_selects_next_page() {
 fn retain_one(
     pool: &mut super::retention::SnapshotRetention,
     session: &Session,
-    owner: &CompileAttempt,
+    owner: &mut CompileAttempt,
 ) -> (
     super::retention::RetentionId,
     std::sync::Arc<super::snapshot::SessionSnapshot>,
@@ -2911,11 +2911,11 @@ fn refresh_alias_survives_two_promotions_and_refuses_at_g2_edges() {
         let mut pool =
             super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(4).unwrap());
         pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-        let _pre = retain_one(&mut pool, &session, &owner);
+        let _pre = retain_one(&mut pool, &session, &mut owner);
         continue_owner(&mut owner, 1);
-        retain_one(&mut pool, &session, &owner);
+        retain_one(&mut pool, &session, &mut owner);
         continue_owner(&mut owner, 2);
-        retain_one(&mut pool, &session, &owner);
+        retain_one(&mut pool, &session, &mut owner);
         let p0_oracle_dir = root.join("oracle-p0");
         copy_tree_preserving(&run, &p0_oracle_dir);
         let p0_oracle = clean_oracle(&p0_oracle_dir, &format!("alias2 P0 {change} oracle"));
@@ -2981,12 +2981,12 @@ fn refresh_alias_survives_two_promotions_and_refuses_at_g2_edges() {
             (guard.late_resources.len(), guard.late_hashed_bytes)
         };
         pool.begin_staged(&session, &early_branch).unwrap();
-        pool.capture_staged(&early_branch)
+        pool.capture_staged(&mut early_branch)
             .expect("stage derived preamble");
         continue_owner(&mut early_branch, 1);
-        pool.capture_staged(&early_branch).unwrap();
+        pool.capture_staged(&mut early_branch).unwrap();
         continue_owner(&mut early_branch, 2);
-        pool.capture_staged(&early_branch).unwrap();
+        pool.capture_staged(&mut early_branch).unwrap();
         early_branch.try_continue().unwrap();
         let early_artifacts = super::snapshot_tests::artifacts(&mut early_branch);
         let early_terminal = super::snapshot_tests::terminal(&early_branch);
@@ -3109,15 +3109,15 @@ fn refresh_alias_survives_two_promotions_and_refuses_at_g2_edges() {
         };
         let mut second = selected.instantiate().unwrap();
         pool.begin_staged(&session, &second).unwrap();
-        pool.capture_staged(&second)
+        pool.capture_staged(&mut second)
             .expect("stage derived C2 preamble");
         if change == "after-g2-admission" {
             mutate_alias();
         }
         continue_owner(&mut second, 1);
-        pool.capture_staged(&second).unwrap();
+        pool.capture_staged(&mut second).unwrap();
         continue_owner(&mut second, 2);
-        pool.capture_staged(&second).unwrap();
+        pool.capture_staged(&mut second).unwrap();
         second.try_continue().unwrap();
         let second_artifacts = super::snapshot_tests::artifacts(&mut second);
         let second_terminal = super::snapshot_tests::terminal(&second);
@@ -3399,9 +3399,9 @@ fn refresh_third_generation_boundedness_control() {
     let mut pool =
         super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(2).expect("capacity"));
     pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-    let pre = retain_one(&mut pool, &session, &owner);
+    let pre = retain_one(&mut pool, &session, &mut owner);
     continue_owner(&mut owner, 1);
-    retain_one(&mut pool, &session, &owner);
+    retain_one(&mut pool, &session, &mut owner);
     let p0_oracle_dir = root.join("oracle-p0");
     copy_tree_preserving(&run, &p0_oracle_dir);
     let p0_oracle = clean_oracle(&p0_oracle_dir, "third P0 oracle");
@@ -3456,9 +3456,9 @@ fn refresh_third_generation_boundedness_control() {
         let mut branch = selected.instantiate().expect("branch");
         assert_eq!(branch.parent_revision(), Some(&parent));
         pool.begin_staged(&session, &branch).expect("begin staged");
-        pool.capture_staged(&branch).expect("stage preamble");
+        pool.capture_staged(&mut branch).expect("stage preamble");
         continue_owner(&mut branch, 1);
-        pool.capture_staged(&branch).expect("stage page1");
+        pool.capture_staged(&mut branch).expect("stage page1");
         assert_eq!(pool.staged_len(), 2);
         let revision = pool
             .staged_revision_for_test()
@@ -3597,9 +3597,9 @@ fn refresh_promoted_late_lookup_keeps_external_alias_provenance() {
         let mut pool =
             super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(2).unwrap());
         pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
-        let pre = retain_one(&mut pool, &session, &owner);
+        let pre = retain_one(&mut pool, &session, &mut owner);
         continue_owner(&mut owner, 1);
-        retain_one(&mut pool, &session, &owner);
+        retain_one(&mut pool, &session, &mut owner);
         owner.try_continue().unwrap();
         owner.commit().unwrap();
         let early = String::from_utf8(source)
@@ -3624,7 +3624,7 @@ fn refresh_promoted_late_lookup_keeps_external_alias_provenance() {
         );
         pool.begin_staged(&session, &branch).unwrap();
         continue_owner(&mut branch, 2);
-        pool.capture_staged(&branch).unwrap();
+        pool.capture_staged(&mut branch).unwrap();
         branch.try_continue().unwrap();
         let committed = branch.commit().unwrap();
         pool.promote_staged(&session, &committed).unwrap();
@@ -3752,4 +3752,124 @@ fn refresh_promoted_late_lookup_keeps_external_alias_provenance() {
         retain_refresh_proof(&root, &format!("alias-{change}"));
         let _ = std::fs::remove_dir_all(root);
     }
+}
+
+#[test]
+fn staged_replacement_captures_share_frozen_prefix_and_leave_refusals_untouched() {
+    if format_path().is_none() {
+        return;
+    }
+    let source = multi_page_article(3);
+    let root = scratch("staged-prefix-sharing");
+    let run = seed(&source, &root);
+    let session = open_field_sensitive_continuity(&run);
+    let mut owner = session.start(disk_request()).expect("P0 start");
+    inject_refresh_job(&mut owner);
+    let run_token = owner.run_token().expect("run token").clone();
+    let mut pool =
+        super::retention::SnapshotRetention::new(std::num::NonZeroUsize::new(3).expect("capacity"));
+    pause_owner(&mut owner, SnapshotBoundary::EndPreamble);
+    let pre = retain_one(&mut pool, &session, &mut owner);
+    continue_owner(&mut owner, 1);
+    let p1 = retain_one(&mut pool, &session, &mut owner);
+    let pre_cs_ptr = pre
+        .1
+        .captured_vm()
+        .state
+        .eqtb
+        .cs
+        .shared_base_ptr()
+        .expect("pre cs base");
+    assert_eq!(
+        p1.1.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr),
+        "sibling original checkpoints must share packed CsBase"
+    );
+    owner.try_continue().expect("finish P0");
+    owner.commit().expect("commit P0");
+
+    // Edit on page 1 so we select EndPreamble and capture two staged snapshots
+    // (EndPreamble' and page 1') from the same edited branch.
+    let current = std::fs::read_to_string(run.join("main.tex")).expect("read main.tex");
+    let edited = current.replacen("\\newpage\n", "\\def\\stagedOnlyMacro{S1}\\stagedOnlyMacro\\newpage\n", 1);
+    std::fs::write(run.join("main.tex"), &edited).expect("write edit");
+    session
+        .request_source_revision(&disk_request())
+        .expect("request");
+    let selected = match pool.select(&session, &run_token, EditedInput::Disk) {
+        super::retention::SelectionOutcome::Selected(s) => s,
+        super::retention::SelectionOutcome::NotSelected(f) => panic!("select failed: {f:?}"),
+    };
+    let mut branch = selected.instantiate().expect("instantiate");
+    assert_eq!(
+        branch.vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr)
+    );
+
+    // Refusal (tracking guard) must leave the branch's ledger prefix untouched.
+    let ledger_prefix_before = branch
+        .vm()
+        .host
+        .observation_ledger()
+        .expect("ledger")
+        .shared_prefix_len_for_test();
+    branch.vm_mut().loaded_checkpoint_tracking = crate::LoadedCheckpointTracking::Enabled;
+    assert!(matches!(
+        branch.snapshot_staged_replacement(),
+        Err(SnapshotError::Unsupported(_))
+    ));
+    assert_eq!(
+        branch
+            .vm()
+            .host
+            .observation_ledger()
+            .expect("ledger")
+            .shared_prefix_len_for_test(),
+        ledger_prefix_before
+    );
+    branch.vm_mut().loaded_checkpoint_tracking = crate::LoadedCheckpointTracking::Disabled;
+
+    let staged_pre = branch
+        .snapshot_staged_replacement()
+        .expect("staged preamble");
+    continue_owner(&mut branch, 1);
+    let staged_p1 = branch.snapshot_staged_replacement().expect("staged p1");
+
+    assert_eq!(
+        staged_pre.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr)
+    );
+    assert_eq!(
+        staged_p1.captured_vm().state.eqtb.cs.shared_base_ptr(),
+        Some(pre_cs_ptr)
+    );
+    assert!(staged_pre
+        .captured_vm()
+        .state
+        .eqtb
+        .lookup(b"stagedOnlyMacro")
+        .is_none());
+    assert!(staged_p1
+        .captured_vm()
+        .state
+        .eqtb
+        .lookup(b"stagedOnlyMacro")
+        .is_some());
+    assert!(
+        staged_p1
+            .captured_vm()
+            .host
+            .observation_ledger()
+            .expect("staged_p1 ledger")
+            .shares_prefix_with_for_test(
+                branch
+                    .vm()
+                    .host
+                    .observation_ledger()
+                    .expect("branch ledger")
+            ),
+        "staged checkpoint must share ObservationLedger prefix with the branch"
+    );
+    branch.discard();
+    let _ = std::fs::remove_dir_all(&root);
 }

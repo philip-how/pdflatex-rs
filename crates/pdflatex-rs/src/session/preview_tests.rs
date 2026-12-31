@@ -287,7 +287,7 @@ pub(super) fn start_warm_continuity_chain(
     }
 }
 
-fn baseline_staged_deep_clone_preview(attempt: &CompileAttempt) -> Result<Vec<u8>, String> {
+fn baseline_staged_deep_clone_preview(attempt: &mut CompileAttempt) -> Result<Vec<u8>, String> {
     let staged = attempt
         .snapshot_staged_replacement()
         .map_err(|e| format!("staged capture failed: {e}"))?;
@@ -298,7 +298,7 @@ fn baseline_staged_deep_clone_preview(attempt: &CompileAttempt) -> Result<Vec<u8
     Ok(bytes)
 }
 
-fn baseline_ordinary_snapshot_preview(attempt: &CompileAttempt) -> Result<Vec<u8>, String> {
+fn baseline_ordinary_snapshot_preview(attempt: &mut CompileAttempt) -> Result<Vec<u8>, String> {
     let snap = attempt
         .snapshot()
         .map_err(|e| format!("ordinary snapshot failed: {e}"))?;
@@ -510,7 +510,7 @@ fn paused_owner_preview_matches_baseline_bytes_and_owner_commits_exact_oracle() 
     // Exact byte equality with the proven staged-capture + deep-clone baseline
     // and with the retained historical pair-1 preview SHA-256.
     let baseline_bytes =
-        baseline_staged_deep_clone_preview(&owner).expect("baseline preview export");
+        baseline_staged_deep_clone_preview(&mut owner).expect("baseline preview export");
     assert_eq!(
         preview1.bytes, baseline_bytes,
         "direct paused-owner preview bytes must match baseline exporter bit-for-bit"
@@ -600,7 +600,7 @@ fn paused_owner_preview_supports_ordinary_session_object_streams_and_multi_pages
         .export_last_shipped_page_preview_exact()
         .expect("exact preview page 7 with objstm");
     let baseline =
-        baseline_ordinary_snapshot_preview(&attempt).expect("baseline preview page 7");
+        baseline_ordinary_snapshot_preview(&mut attempt).expect("baseline preview page 7");
     assert_eq!(
         exact.bytes, baseline,
         "exact objstm page-7 preview bytes must match baseline bit-for-bit"
