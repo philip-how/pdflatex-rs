@@ -2895,6 +2895,16 @@ pub(crate) fn target_aliases_child(
     {
         return true;
     }
+    if let Some(parent_dir) = &child.parent_dir {
+        // Creating a sibling would invalidate the pinned directory during commit.
+        if parent_dir.matches_target_or_alias(&target.id, &target.entry_path, target.inode)
+            || target.id.starts_with(&parent_dir.canonical)
+            || target.entry_path.starts_with(&parent_dir.canonical)
+            || target.path.starts_with(&parent_dir.canonical)
+        {
+            return true;
+        }
+    }
     for candidate in [&target.entry_path, &target.id, &target.path] {
         if let Ok(canonical) = std::fs::canonicalize(candidate) {
             if canonical == child.canonical {

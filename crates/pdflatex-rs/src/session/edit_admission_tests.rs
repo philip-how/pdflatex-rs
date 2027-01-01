@@ -2893,6 +2893,9 @@ Read: \\input{{side.dat}}\n\
 
             let mut profile = enabled_profile();
             profile.continuity = continuity;
+            if continuity == ContinuityPolicy::Enabled {
+                profile.observation = ObservationPolicy::FieldSensitive;
+            }
             let session = Session::new(
                 &PathBuf::from(format_path().expect("format")),
                 &dir,
@@ -2964,5 +2967,800 @@ Read: \\input{{side.dat}}\n\
             );
         }
     }
+    cleanup(&root);
+}
+
+fn set_dir_mtime_past(dir: &Path, secs_ago: u64) {
+    use std::time::{Duration, SystemTime};
+    let past = SystemTime::now() - Duration::from_secs(secs_ago);
+    let f = std::fs::File::open(dir).unwrap();
+    f.set_times(std::fs::FileTimes::new().set_modified(past))
+        .unwrap();
+}
+
+fn atomic_replace_bytes(path: &Path, bytes: &[u8]) {
+    let tmp = path.parent().unwrap().join(format!(
+        ".{}.atomic.tmp",
+        path.file_name().unwrap().to_string_lossy()
+    ));
+    std::fs::write(&tmp, bytes).unwrap();
+    std::fs::rename(&tmp, path).unwrap();
+}
+
+#[test]
+fn edit_subdir_atomic_child_replace_positive_and_continuity() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-subdir-atomic-pos");
+
+    // Positive (both continuity-disabled and continuity-enabled):
+    // atomic replace of sub/child.tex updates sub/ mtime; strict
+    // admit_main_suffix_edit stays NoUnreadSuffix, while watch-scoped
+    // admit_main_suffix_or_unobserved_child_edit pins exact parent_dir
+    // before/after, matches clean compile byte-for-byte, commits cleanly,
+    // and allows a second consecutive atomic replace + follow-up main edit.
+    for continuity in [ContinuityPolicy::Disabled, ContinuityPolicy::Enabled] {
+        let dir = root.join(format!("pos-{continuity:?}"));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::create_dir_all(dir.join("other")).unwrap();
+        let main_src = b"\\documentclass{article}\n\
+\\begin{document}\n\
+Body: \\input{sub/child} end.\n\
+\\end{document}\n";
+        std::fs::write(dir.join("main.tex"), main_src).unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"Sub child v0.\n").unwrap();
+        std::fs::write(dir.join("other/keep.tex"), b"Unrelated.\n").unwrap();
+
+        {
+            let prime = open_enabled(&dir);
+            let mut base = start(&prime, "main.tex", "main");
+            assert!(!base.try_run().unwrap().exit_failure);
+            base.commit().unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+
+        let mut profile = enabled_profile();
+        profile.continuity = continuity;
+        if continuity == ContinuityPolicy::Enabled {
+            profile.observation = ObservationPolicy::FieldSensitive;
+        }
+        let session = Session::new(
+            &PathBuf::from(format_path().expect("format")),
+            &dir,
+            profile,
+        )
+        .expect("session");
+        let mut owner = start(&session, "main.tex", "main");
+        match owner
+            .try_run_until(SnapshotBoundary::EndPreamble)
+            .expect("pause")
+        {
+            RunUntil::Paused(_) => {}
+            RunUntil::Finished(status) => panic!("finished early: {status:?}"),
+        }
+        let snap = owner.snapshot().expect("snapshot");
+        if continuity == ContinuityPolicy::Enabled {
+            assert!(!owner.try_continue().unwrap().exit_failure);
+            owner.commit().unwrap();
+        } else {
+            owner.discard();
+        }
+
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"Sub child ATOMIC V1.\n");
+        if continuity == ContinuityPolicy::Enabled {
+            session
+                .request_source_revision(&CompileRequest {
+                    source: SourceInput::Disk {
+                        path: "main.tex".into(),
+                    },
+                    job_name: Some("main".into()),
+                })
+                .expect("request rev 1");
+        }
+        assert!(matches!(
+            admission_err(snap.admit_main_suffix_edit(&session, EditedInput::Disk)),
+            EditAdmissionError::NoUnreadSuffix
+        ));
+        let adm1 = snap
+            .admit_main_suffix_or_unobserved_child_edit(&session, EditedInput::Disk)
+            .expect("admit subdir atomic v1");
+        assert!(
+            adm1.admitted_child
+                .as_ref()
+                .and_then(|c| c.parent_dir.as_ref())
+                .is_some(),
+            "{continuity:?}: parent_dir must be explicitly pinned"
+        );
+        let mut der1 = snap.instantiate_edited(adm1).expect("instantiate v1");
+        assert!(!der1.try_continue().unwrap().exit_failure);
+        let der1_art = artifacts(&mut der1);
+        let der1_term = terminal(&der1);
+        der1.commit().expect("commit subdir atomic v1");
+
+        let clean1 = root.join(format!("clean1-{continuity:?}"));
+        copy_tree_preserving(&dir, &clean1);
+        let cs1 = open_enabled(&clean1);
+        let mut c1 = start(&cs1, "main.tex", "main");
+        assert!(!c1.try_run().unwrap().exit_failure);
+        assert_same_artifacts(&artifacts(&mut c1), &der1_art, "subdir atomic v1");
+        assert_eq!(terminal(&c1), der1_term, "subdir atomic v1 terminal");
+
+        if continuity == ContinuityPolicy::Enabled {
+            // Second consecutive atomic replace in sub/ (advancing mtime again)
+            // plus follow-up main.tex edit must both succeed cleanly!
+            atomic_replace_bytes(&dir.join("sub/child.tex"), b"Sub child ATOMIC V2.\n");
+            session
+                .request_source_revision(&CompileRequest {
+                    source: SourceInput::Disk {
+                        path: "main.tex".into(),
+                    },
+                    job_name: Some("main".into()),
+                })
+                .expect("request rev 2");
+            let adm2 = snap
+                .admit_main_suffix_or_unobserved_child_edit(&session, EditedInput::Disk)
+                .expect("admit subdir atomic v2");
+            let mut der2 = snap.instantiate_edited(adm2).expect("instantiate v2");
+            assert!(!der2.try_continue().unwrap().exit_failure);
+            der2.commit().expect("commit subdir atomic v2");
+
+            std::fs::write(
+                dir.join("main.tex"),
+                b"\\documentclass{article}\n\\begin{document}\nBody MAIN V3: \\input{sub/child} end.\n\\end{document}\n",
+            )
+            .unwrap();
+            session
+                .request_source_revision(&CompileRequest {
+                    source: SourceInput::Disk {
+                        path: "main.tex".into(),
+                    },
+                    job_name: Some("main".into()),
+                })
+                .expect("request rev 3");
+            let adm3 = snap
+                .admit_main_suffix_edit(&session, EditedInput::Disk)
+                .expect("follow-up main edit after subdir atomic commits");
+            assert!(adm3.admitted_child.is_none());
+            let mut der3 = snap.instantiate_edited(adm3).expect("instantiate v3");
+            assert!(!der3.try_continue().unwrap().exit_failure);
+            der3.commit().expect("commit main v3");
+        }
+    }
+    cleanup(&root);
+}
+
+#[test]
+fn edit_subdir_atomic_child_replace_earlier_observation_and_structural_guards() {
+    use std::os::unix::fs::symlink;
+
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-subdir-atomic-neg-obs");
+
+    // Earlier directory observations (scalar moddate/size on sub, ./sub,
+    // symlink alias symdir -> sub, negative lookup in sub/, or casefold lookup
+    // in sub/) MUST refuse!
+    for (tag, pre_probe, make_sym) in [
+        ("moddate-sub", "\\edef\\d{\\pdffilemoddate{sub}}", false),
+        ("size-sub", "\\edef\\s{\\pdffilesize{sub}}", false),
+        (
+            "moddate-dot-sub",
+            "\\edef\\d{\\pdffilemoddate{./sub}}",
+            false,
+        ),
+        (
+            "moddate-symdir",
+            "\\edef\\d{\\pdffilemoddate{symdir}}",
+            true,
+        ),
+        (
+            "neg-lookup-sub",
+            "\\IfFileExists{sub/missing.tex}{}{}",
+            false,
+        ),
+        ("casefold-sub", "\\input{sub/CASEPRE}", false),
+    ] {
+        let dir = root.join(format!("neg-obs-{tag}"));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        let src = format!(
+            "\\documentclass{{article}}\n{pre_probe}\n\\begin{{document}}\n\\input{{sub/child}}\n\\end{{document}}\n"
+        );
+        std::fs::write(dir.join("main.tex"), src.as_bytes()).unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("sub/casepre.tex"), b"\\def\\cpre{1}\n").unwrap();
+        if make_sym {
+            symlink("sub", dir.join("symdir")).unwrap();
+        }
+        {
+            let prime = open_enabled(&dir);
+            let mut base = start(&prime, "main.tex", "main");
+            assert!(!base.try_run().unwrap().exit_failure);
+            base.commit().unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let (sess, owner, snap) = paused_snapshot(&dir, SnapshotBoundary::EndPreamble);
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1 replaced.\n");
+        let err = match snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk) {
+            Ok(_) => {
+                panic!("{tag}: earlier observation of sub/ must refuse subdir atomic admission")
+            }
+            Err(err) => err,
+        };
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "{tag}: expected ReadsetChanged, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // Structural guards: directory-only touch, unrelated directory change,
+    // directory identity replaced (new inode), leftover temp file, and
+    // hardlinked child inside subdir MUST all refuse!
+    let base = root.join("neg-struct-base");
+    std::fs::create_dir_all(base.join("sub")).unwrap();
+    std::fs::create_dir_all(base.join("other")).unwrap();
+    std::fs::write(
+        base.join("main.tex"),
+        b"\\documentclass{article}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+    )
+    .unwrap();
+    std::fs::write(base.join("sub/child.tex"), b"v0.\n").unwrap();
+    std::fs::write(base.join("other/keep.tex"), b"keep.\n").unwrap();
+    {
+        let prime = open_enabled(&base);
+        let mut p = start(&prime, "main.tex", "main");
+        assert!(!p.try_run().unwrap().exit_failure);
+        p.commit().unwrap();
+    }
+
+    for kind in [
+        "dir-only",
+        "in-place-and-touch",
+        "unrel-dir",
+        "dir-inode",
+        "extra-file",
+        "hardlink",
+    ] {
+        let dir = root.join(format!("neg-{kind}"));
+        copy_tree_preserving(&base, &dir);
+        if kind == "hardlink" {
+            std::fs::hard_link(dir.join("sub/child.tex"), dir.join("sub/child_hl.tex")).unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        set_dir_mtime_past(&dir.join("other"), 20);
+        let (s, o, snap) = paused_snapshot(&dir, SnapshotBoundary::EndPreamble);
+        match kind {
+            "in-place-and-touch" => {
+                std::fs::write(dir.join("sub/child.tex"), b"v1.\n").unwrap();
+                set_dir_mtime_past(&dir.join("sub"), 5);
+            }
+            "dir-only" => set_dir_mtime_past(&dir.join("sub"), 5),
+            "unrel-dir" => {
+                atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+                set_dir_mtime_past(&dir.join("other"), 5);
+            }
+            "dir-inode" => {
+                // Create replacement directory BEFORE removing `sub` so ext4
+                // cannot immediately recycle the freed inode number.
+                let sub_new = dir.join("sub_new");
+                std::fs::create_dir(&sub_new).unwrap();
+                std::fs::write(sub_new.join("child.tex"), b"v1 new dir inode.\n").unwrap();
+                std::fs::remove_dir_all(dir.join("sub")).unwrap();
+                std::fs::rename(&sub_new, dir.join("sub")).unwrap();
+            }
+            "extra-file" => {
+                atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+                std::fs::write(dir.join("sub/child.tex~"), b"backup").unwrap();
+            }
+            "hardlink" => {
+                atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+            }
+            _ => unreachable!(),
+        }
+        let err = match snap.admit_main_suffix_or_unobserved_child_edit(&s, EditedInput::Disk) {
+            Ok(_) => panic!("{kind}: structural guard must refuse"),
+            Err(err) => err,
+        };
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "{kind}: expected ReadsetChanged, got {err:?}"
+        );
+        o.discard();
+    }
+    cleanup(&root);
+}
+
+#[test]
+fn edit_subdir_atomic_child_replace_race_late_probe_and_output_collision() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-subdir-atomic-late");
+
+    // 1. Concurrent parent-dir mutation after admission before commit -> refused before writes.
+    {
+        let dir = root.join("dir-race");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        {
+            let prime = open_enabled(&dir);
+            let mut p = start(&prime, "main.tex", "main");
+            assert!(!p.try_run().unwrap().exit_failure);
+            p.commit().unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let (s, o, snap) = paused_snapshot(&dir, SnapshotBoundary::EndPreamble);
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1 before race.\n");
+        let adm = snap
+            .admit_main_suffix_or_unobserved_child_edit(&s, EditedInput::Disk)
+            .expect("admit before dir race");
+        let mut br = snap.instantiate_edited(adm).expect("instantiate");
+        assert!(!br.try_continue().unwrap().exit_failure);
+        let tmp_race = dir.join("sub/.concurrent.tmp");
+        std::fs::write(&tmp_race, b"x").unwrap();
+        std::fs::remove_file(&tmp_race).unwrap();
+        let pdf_before = std::fs::read(dir.join("main.pdf")).unwrap();
+        assert!(
+            matches!(br.commit(), Err(CommitError::EditEpochChanged { .. })),
+            "concurrent parent-dir mutation must poison commit before durable writes"
+        );
+        assert_eq!(std::fs::read(dir.join("main.pdf")).unwrap(), pdf_before);
+        o.discard();
+    }
+
+    // 2. Late directory probe (\pdffilemoddate{sub}) after checkpoint -> AdmittedParentDirObservedLate.
+    {
+        let dir = root.join("late-dir-probe");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\begin{document}\nDir=\\pdffilemoddate{sub} \\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        {
+            let prime = open_enabled(&dir);
+            let mut p = start(&prime, "main.tex", "main");
+            assert!(!p.try_run().unwrap().exit_failure);
+            p.commit().unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let (s, o, snap) = paused_snapshot(&dir, SnapshotBoundary::EndPreamble);
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let adm = snap
+            .admit_main_suffix_or_unobserved_child_edit(&s, EditedInput::Disk)
+            .expect("admit before late dir probe");
+        let mut br = snap.instantiate_edited(adm).expect("instantiate");
+        assert!(!br.try_continue().unwrap().exit_failure);
+        let pdf_before = std::fs::read(dir.join("main.pdf")).unwrap();
+        match br.commit() {
+            Err(CommitError::EditEpochChanged { first }) => {
+                assert!(
+                    first.starts_with("AdmittedParentDirObservedLate:"),
+                    "expected AdmittedParentDirObservedLate, got {first}"
+                );
+            }
+            other => panic!("expected AdmittedParentDirObservedLate, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(dir.join("main.pdf")).unwrap(), pdf_before);
+        o.discard();
+    }
+
+    // 3. Output collision (\openout=sub/side.dat) -> AdmittedChildAliasedByOutput before writes.
+    for sibling in [false, true] {
+        let dir = root.join(if sibling {
+            "late-sibling"
+        } else {
+            "subdir-output-collision"
+        });
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            if sibling {
+                &b"\\documentclass{article}\n\\newwrite\\outf\n\\begin{document}\n\\input{sub/side.dat}\n\\end{document}\n"[..]
+            } else {
+                b"\\documentclass{article}\n\\newwrite\\outf\n\\begin{document}\n\\input{sub/side.dat}\n\\immediate\\openout\\outf=sub/side.dat\n\\immediate\\write\\outf{TeX output}\n\\immediate\\closeout\\outf\n\\end{document}\n"
+            },
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/side.dat"), b"seed.\n").unwrap();
+        {
+            let prime = open_enabled(&dir);
+            let mut p = start(&prime, "main.tex", "main");
+            assert!(!p.try_run().unwrap().exit_failure);
+            p.commit().unwrap();
+        }
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let (s, o, snap) = paused_snapshot(&dir, SnapshotBoundary::EndPreamble);
+        let edited: &[u8] = if sibling {
+            b"changed.\n\\immediate\\openout\\outf=sub/new.dat\n\\immediate\\write\\outf{late}\n\\immediate\\closeout\\outf\n"
+        } else {
+            b"atomic external edit MUST NOT clobber\n"
+        };
+        atomic_replace_bytes(&dir.join("sub/side.dat"), edited);
+        let adm = snap
+            .admit_main_suffix_or_unobserved_child_edit(&s, EditedInput::Disk)
+            .expect("admit before collision");
+        let mut br = snap.instantiate_edited(adm).expect("instantiate");
+        assert!(!br.try_continue().unwrap().exit_failure);
+        match br.commit() {
+            Err(CommitError::EditEpochChanged { first }) => {
+                assert!(
+                    first.starts_with("AdmittedChildAliasedByOutput:"),
+                    "expected AdmittedChildAliasedByOutput, got {first}"
+                );
+            }
+            other => panic!("expected AdmittedChildAliasedByOutput, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(dir.join("sub/side.dat")).unwrap(), edited);
+        assert!(!dir.join("sub/new.dat").exists());
+        o.discard();
+    }
+
+    cleanup(&root);
+}
+
+#[test]
+fn edit_subdir_atomic_child_replace_effective_resolver_and_lookup_spelling_guards() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-subdir-atomic-resolver");
+    let fmt = PathBuf::from(format_path().expect("format"));
+
+    // 1. TEXMFDOTDIR=.:sub// (Sol's recursive-resolver repro): bypasses raw
+    //    env name lists via texmf.cnf expansion; effective expand_path(Tex)
+    //    must refuse subdir atomic admission.
+    {
+        let dir = root.join("texmfdotdir-sub");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\IfFileExists{unique-r5-missing.tex}{}{}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("TEXMFDOTDIR".into(), ".:sub//".into())],
+        )
+        .expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let err = admission_err(
+            snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk),
+        );
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "TEXMFDOTDIR=.:sub// must refuse subdir atomic admission, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // 2. TEXMFDOTDIR=.:dirlink// with dirlink -> sub and two symlinks to the
+    //    same canonical shared-real.tex (Sol's resolver-alias repro).
+    {
+        let dir = root.join("texmfdotdir-dirlink");
+        std::fs::create_dir_all(dir.join("sub/a")).unwrap();
+        std::fs::create_dir_all(dir.join("sub/b")).unwrap();
+        std::fs::write(dir.join("shared-real.tex"), b"\\def\\sharedtag{OK}\n").unwrap();
+        symlink(
+            "../../shared-real.tex",
+            dir.join("sub/a/unique-r5-shared.tex"),
+        )
+        .unwrap();
+        symlink(
+            "../../shared-real.tex",
+            dir.join("sub/b/unique-r5-shared.tex"),
+        )
+        .unwrap();
+        symlink("sub", dir.join("dirlink")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\input{unique-r5-shared}\n\\begin{document}\n\\sharedtag \\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("TEXMFDOTDIR".into(), ".:dirlink//".into())],
+        )
+        .expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let err = admission_err(
+            snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk),
+        );
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "TEXMFDOTDIR=.:dirlink// must refuse subdir atomic admission, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // 3. validate_lookup_observation rejects same-canonical alternate entry
+    //    path AND changed symlink text even on a main-file edit!
+    for change_kind in ["alternate-entry", "symlink-text"] {
+        let dir = root.join(format!("same-canon-{change_kind}"));
+        let ext = root.join(format!("same-canon-ext-{change_kind}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(ext.join("a")).unwrap();
+        std::fs::create_dir_all(ext.join("b")).unwrap();
+        let real = ext.join("shared-real.tex");
+        std::fs::write(&real, b"\\def\\sharedtag{S}\n").unwrap();
+        let link_a = ext.join("a/unique-shared.tex");
+        let link_b = ext.join("b/unique-shared.tex");
+        if change_kind == "alternate-entry" {
+            symlink("../shared-real.tex", &link_a).unwrap();
+            symlink("../shared-real.tex", &link_b).unwrap();
+        } else {
+            symlink("../shared-real.tex", &link_a).unwrap();
+        }
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\input{unique-shared}\n\\begin{document}\n\\sharedtag v0.\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        let search = format!("{}:{}:", ext.join("a").display(), ext.join("b").display());
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("TEXINPUTS".into(), search)],
+        )
+        .expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        if change_kind == "alternate-entry" {
+            // Remove a/unique-shared.tex so lookup now resolves to
+            // b/unique-shared.tex with the EXACT same canonical target!
+            std::fs::remove_file(&link_a).unwrap();
+        } else {
+            // Replace relative symlink with absolute symlink to the exact same
+            // canonical target!
+            std::fs::remove_file(&link_a).unwrap();
+            let abs_real = std::fs::canonicalize(&real).unwrap();
+            symlink(&abs_real, &link_a).unwrap();
+        }
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\input{unique-shared}\n\\begin{document}\n\\sharedtag v1.\n\\end{document}\n",
+        )
+        .unwrap();
+        let err = admission_err(snap.admit_main_suffix_edit(&sess, EditedInput::Disk));
+        match err {
+            EditAdmissionError::ReadsetChanged(m) => {
+                assert_eq!(
+                    m.category, "LookupPathChanged",
+                    "{change_kind}: expected LookupPathChanged, got {m:?}"
+                );
+            }
+            other => {
+                panic!("{change_kind}: expected ReadsetChanged(LookupPathChanged), got {other:?}")
+            }
+        }
+        owner.discard();
+    }
+
+    // 4. External texmf.cnf (via TEXMFCNF) using a custom variable expanding
+    //    to sub// (no env var mentions sub or //).
+    {
+        let dir = root.join("ext-texmfcnf");
+        let ext_cnf = root.join("ext-cnf-dir");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&ext_cnf).unwrap();
+        std::fs::write(
+            ext_cnf.join("texmf.cnf"),
+            b"CUSTOM_R5_SUB = sub//\nTEXINPUTS.pdflatex = .:$CUSTOM_R5_SUB:\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("TEXMFCNF".into(), format!("{}:", ext_cnf.display()))],
+        )
+        .expect("session");
+        assert!(
+            sess.resolver()
+                .expand_path(pdflatex_rs_kpse::Format::Tex)
+                .iter()
+                .any(|p| p.to_string_lossy().contains("sub//")),
+            "test setup: external texmf.cnf must expand CUSTOM_R5_SUB into sub//"
+        );
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let err = admission_err(
+            snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk),
+        );
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "external texmf.cnf custom variable expanding to sub// must refuse, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // 5. Non-recursive symlinked search base (TEXMFDOTDIR=.:dirlink) and
+    //    non-recursive search base containing symlink to sub with negative
+    //    slash lookup (\IfFileExists{sublink/missing.tex}).
+    for case in ["direct-dirlink", "nested-sublink-absence"] {
+        let dir = root.join(format!("nonrec-{case}"));
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::create_dir_all(dir.join("ext")).unwrap();
+        symlink("sub", dir.join("dirlink")).unwrap();
+        symlink("../sub", dir.join("ext/sublink")).unwrap();
+        let (pre, env) = if case == "direct-dirlink" {
+            ("", vec![("TEXMFDOTDIR".into(), ".:dirlink".into())])
+        } else {
+            (
+                "\\IfFileExists{sublink/missing.tex}{}{}",
+                vec![("TEXINPUTS".into(), ".:ext:".into())],
+            )
+        };
+        std::fs::write(
+            dir.join("main.tex"),
+            format!(
+                "\\documentclass{{article}}\n{pre}\n\\begin{{document}}\n\\input{{sub/child}}\n\\end{{document}}\n"
+            )
+            .as_bytes(),
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let sess =
+            Session::new_with_env_overrides(&fmt, &dir, enabled_profile(), env).expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let err = admission_err(
+            snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk),
+        );
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "{case}: must refuse subdir atomic admission, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // 6. Unreadable recursive search dir fails closed.
+    {
+        let dir = root.join("unreadable-rec");
+        let unreadable = root.join("unreadable-ext");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&unreadable).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        std::fs::set_permissions(&unreadable, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("TEXINPUTS".into(), format!(".:{}//:", unreadable.display()))],
+        )
+        .expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let res = snap.admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk);
+        std::fs::set_permissions(&unreadable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let err = admission_err(res);
+        assert!(
+            matches!(err, EditAdmissionError::ReadsetChanged(_)),
+            "unreadable recursive search dir must fail closed, got {err:?}"
+        );
+        owner.discard();
+    }
+
+    // 7. Late lookup in another format (Format::Bib) whose effective path
+    //    touches sub// must poison EditGuard with AdmittedParentDirObservedLate!
+    {
+        let dir = root.join("late-bib-format");
+        std::fs::create_dir_all(dir.join("sub")).unwrap();
+        std::fs::write(
+            dir.join("main.tex"),
+            b"\\documentclass{article}\n\\begin{document}\n\\input{sub/child}\n\\end{document}\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sub/child.tex"), b"v0.\n").unwrap();
+        std::fs::write(dir.join("main.aux"), b"\\relax \n").unwrap();
+        set_dir_mtime_past(&dir.join("sub"), 20);
+        let sess = Session::new_with_env_overrides(
+            &fmt,
+            &dir,
+            enabled_profile(),
+            vec![("BIBINPUTS".into(), ".:sub//:".into())],
+        )
+        .expect("session");
+        let mut owner = start(&sess, "main.tex", "main");
+        assert!(matches!(
+            owner.try_run_until(SnapshotBoundary::EndPreamble).unwrap(),
+            RunUntil::Paused(_)
+        ));
+        let snap = owner.snapshot().expect("snapshot");
+        atomic_replace_bytes(&dir.join("sub/child.tex"), b"v1.\n");
+        let adm = snap
+            .admit_main_suffix_or_unobserved_child_edit(&sess, EditedInput::Disk)
+            .expect("BIBINPUTS does not touch Tex; admission succeeds until Bib is looked up");
+        let mut guard = EditGuard::new(
+            adm.readset.clone(),
+            adm.source.clone(),
+            adm.edited_raw_sha256,
+            adm.edited_raw.len() as u64,
+        )
+        .with_admitted_child(adm.admitted_child.clone());
+        guard.check_lookup(
+            b"missing.bib",
+            pdflatex_rs_kpse::Format::Bib,
+            None,
+            None,
+            true,
+        );
+        let poisoned = guard
+            .poisoned()
+            .expect("late Format::Bib lookup with BIBINPUTS=.:sub//: must poison");
+        assert_eq!(poisoned.category, "AdmittedParentDirObservedLate");
+        owner.discard();
+    }
+
     cleanup(&root);
 }

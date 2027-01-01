@@ -4570,3 +4570,514 @@ Page three writes side.dat after size=\\pdffilesize{side.dat}.\n\
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+#[test]
+fn cli_preview_subdir_atomic_child_replace_both_modes_safety_and_invalidation() {
+    use std::time::{Duration, SystemTime};
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let set_dir_mtime_past = |dir: &Path, secs_ago: u64| {
+        let past = SystemTime::now() - Duration::from_secs(secs_ago);
+        let f = std::fs::File::open(dir).unwrap();
+        f.set_times(std::fs::FileTimes::new().set_modified(past))
+            .unwrap();
+    };
+    let atomic_replace = |path: &Path, text: &str| {
+        let tmp = path.parent().unwrap().join(format!(
+            ".{}.edtmp",
+            path.file_name().unwrap().to_string_lossy()
+        ));
+        std::fs::write(&tmp, text).unwrap();
+        std::fs::rename(&tmp, path).unwrap();
+    };
+
+    for page_only in [false, true] {
+        let tag = if page_only { "po" } else { "comp" };
+        let root = scratch(&format!("subdir-atomic-watch-{tag}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(doc_dir.join("sub")).unwrap();
+        std::fs::create_dir_all(doc_dir.join("pre")).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        std::fs::write(doc_dir.join("pre/defs.tex"), "\\def\\pretag{P0}\n").unwrap();
+        std::fs::write(doc_dir.join("sub/sec1.tex"), "Section one.\n").unwrap();
+        std::fs::write(doc_dir.join("sub/sec2.tex"), "Section two INIT.\n").unwrap();
+        std::fs::write(doc_dir.join("sub/sec3.tex"), "Section three INIT.\n").unwrap();
+        let main_tex = "\\documentclass{article}\n\
+\\input{pre/defs}\n\
+\\begin{document}\n\
+Page one \\pretag: \\input{sub/sec1}\n\
+\\newpage\n\
+Page two: \\input{sub/sec2}\n\
+\\newpage\n\
+Page three: \\input{sub/sec3}\n\
+\\end{document}\n";
+        std::fs::write(doc_dir.join("main.tex"), main_tex).unwrap();
+
+        // Prime .aux once so watch captures [EndPreamble, p1, p2].
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, None);
+        let _ = prime.render_revision().expect("prime");
+        drop(prime);
+        set_dir_mtime_past(&doc_dir.join("sub"), 30);
+        set_dir_mtime_past(&doc_dir.join("pre"), 30);
+
+        let out_png = out_dir.join("p2.png");
+        let mut raw_args = vec![
+            "--watch".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            "2".to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+        ];
+        if page_only {
+            raw_args.push("--page-only".to_string());
+        }
+        raw_args.push("main.tex".to_string());
+        let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("runner");
+        let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+        let r0 = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: initial failed: {other:?}"),
+        };
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        let pdf_fresh = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        let log_fresh = std::fs::read(doc_dir.join("main.log")).unwrap();
+        let aux_fresh = std::fs::read(doc_dir.join("main.aux")).unwrap();
+        let png_fresh = std::fs::read(&out_png).unwrap();
+
+        // 0. Off-page atomic replace of sub/sec3.tex before any page-2 edit
+        //    hits FastExact / PageOnlyExact from p2 (unchanged page-2 preview!).
+        //    In complete mode this advances the world so subsequent sub/sec2.tex
+        //    edits stay single-child; in page-only mode (which keeps world_0),
+        //    we test the off-page exact check in a separate fresh page-only step
+        //    so sub/sec2.tex edits below remain single-child against world_0.
+        if !page_only {
+            atomic_replace(
+                &doc_dir.join("sub/sec3.tex"),
+                "Section three OFF-PAGE V0.\n",
+            );
+            let r_off = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag}: off-page failed: {other:?}"),
+            };
+            assert_eq!(r_off.mode, PreviewMode::FastExact);
+            assert_eq!(r_off.checkpoint_pages, Some(2));
+            assert_eq!(std::fs::read(&out_png).unwrap(), png_fresh);
+            assert!(!watch.has_pending_change());
+        }
+
+        // Keep the baseline inode allocated for this positive test. The rapid
+        // replacement test below separately exercises inode reuse and rebuilds.
+        let _original_child = std::fs::File::open(doc_dir.join("sub/sec2.tex")).unwrap();
+
+        // 1. Two consecutive genuine editor-style atomic replaces of sub/sec2.tex:
+        //    MUST hit Fast/PageOnly from p1, visibly update PNG matching oracle,
+        //    and perform ZERO durable writes in --page-only mode!
+        let mut prev_png = png_fresh.clone();
+        for (step, body) in [
+            ("v1", "Section two ATOMIC-V1 1111.\n"),
+            ("v2", "Section two ATOMIC-V2 2222.\n"),
+        ] {
+            atomic_replace(&doc_dir.join("sub/sec2.tex"), body);
+            assert!(watch.has_pending_change(), "{tag}/{step}: pending");
+            let rep = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag}/{step}: failed: {other:?}"),
+            };
+            assert_eq!(
+                rep.mode,
+                if page_only {
+                    PreviewMode::PageOnly
+                } else {
+                    PreviewMode::Fast
+                },
+                "{tag}/{step}: expected warm fast path"
+            );
+            assert_eq!(rep.checkpoint_pages, Some(1), "{tag}/{step}: p1");
+            assert!(!watch.has_pending_change(), "{tag}/{step}: no spin");
+            let cur_png = std::fs::read(&out_png).unwrap();
+            assert_ne!(
+                cur_png, prev_png,
+                "{tag}/{step}: pixels must visibly change"
+            );
+            prev_png = cur_png;
+
+            let o = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o-{step}"));
+            let o_rgb = oracle_full_page_rgb(
+                &o.pdf_bytes,
+                2,
+                120,
+                &root.join(format!("{tag}-o-{step}.pdf")),
+            );
+            assert_png_matches_oracle(&out_png, &o_rgb, false, &format!("{tag}/{step}"));
+            if page_only {
+                assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+                assert_eq!(std::fs::read(doc_dir.join("main.log")).unwrap(), log_fresh);
+                assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), aux_fresh);
+            } else {
+                assert_ne!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+                assert_eq!(
+                    std::fs::read(doc_dir.join("main.aux")).unwrap(),
+                    o.published["main.aux"]
+                );
+            }
+        }
+
+        // 3. Mid-render concurrent atomic replace inside sub/ MUST refuse stale
+        //    publish, preserve prior PNG byte-for-byte, and rerender latest!
+        let png_before_race = std::fs::read(&out_png).unwrap();
+        let sec2_path = doc_dir.join("sub/sec2.tex");
+        atomic_replace(&sec2_path, "Section two RACE-A 3333.\n");
+        let race_target = sec2_path.clone();
+        let race_hook = Box::new(move || {
+            let tmp = race_target.parent().unwrap().join(".sec2.tex.race.tmp");
+            std::fs::write(&tmp, "Section two RACE-B 4444.\n").unwrap();
+            std::fs::rename(&tmp, &race_target).unwrap();
+        });
+        if page_only {
+            runner.set_on_before_page_only_rename(Some(race_hook));
+        } else {
+            runner.set_on_after_raster_before_tail(Some(race_hook));
+        }
+        match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Error {
+                superseded_by_concurrent_edit: true,
+                ..
+            } => {}
+            other => panic!("{tag}: expected superseded concurrent race, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(&out_png).unwrap(), png_before_race);
+        assert!(watch.has_pending_change());
+        let _ = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: post-race rerender failed: {other:?}"),
+        };
+        let o_race = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o-race"));
+        let o_race_rgb = oracle_full_page_rgb(
+            &o_race.pdf_bytes,
+            2,
+            120,
+            &root.join(format!("{tag}-o-race.pdf")),
+        );
+        assert_png_matches_oracle(&out_png, &o_race_rgb, false, &format!("{tag} post-race"));
+
+        // 4. Syntax error via atomic replace -> preserves prior PNG, no spin,
+        //    and atomic recovery edit succeeds cleanly!
+        let png_before_err = std::fs::read(&out_png).unwrap();
+        atomic_replace(&sec2_path, "Broken \\undefinedsubatomiccmd\n");
+        match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Error {
+                error: PreviewRunError::TexError(_),
+                ..
+            } => {}
+            other => panic!("{tag}: expected TexError, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(&out_png).unwrap(), png_before_err);
+        assert!(!watch.has_pending_change());
+        atomic_replace(&sec2_path, "Section two RECOVERED 5555.\n");
+        let _ = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: recovery failed: {other:?}"),
+        };
+        let o_rec = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o-rec"));
+        let o_rec_rgb = oracle_full_page_rgb(
+            &o_rec.pdf_bytes,
+            2,
+            120,
+            &root.join(format!("{tag}-o-rec.pdf")),
+        );
+        assert_png_matches_oracle(&out_png, &o_rec_rgb, false, &format!("{tag} recover"));
+
+        // 5. Preamble subdir atomic replace (pre/defs.tex) MUST fail closed to
+        //    Rebuild("dependency-changed")!
+        atomic_replace(&doc_dir.join("pre/defs.tex"), "\\def\\pretag{P1}\n");
+        let r_pre = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: preamble subdir rebuild failed: {other:?}"),
+        };
+        assert_eq!(r_pre.mode, PreviewMode::Rebuild);
+        assert_eq!(r_pre.rebuild_reason, Some("dependency-changed"));
+        assert!(!watch.has_pending_change());
+
+        runner.shutdown().expect("shutdown subdir atomic runner");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 6. Late parent-dir observation on page 2 (both \IfFileExists{sub/missing.tex}
+    //    and \pdffilemoddate{sub}) after an atomic replace inside sub/ MUST fail
+    //    closed ONCE cleanly to Rebuild("nonadmissible") with exact oracle pixels!
+    for (tag, late_probe, check_watch_no_spin) in [
+        (
+            "late-neg-lookup",
+            "\\IfFileExists{sub/missing.tex}{}{}",
+            true,
+        ),
+        ("late-dir-moddate", "\\pdffilemoddate{sub}", false),
+    ] {
+        let root = scratch(&format!("subdir-atomic-{tag}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(doc_dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        std::fs::write(doc_dir.join("sub/sec2.tex"), "Sec2 v0.\n").unwrap();
+        let main_tex = format!(
+            "\\documentclass{{article}}\n\
+\\begin{{document}}\n\
+Page one.\n\
+\\newpage\n\
+Page two probe={late_probe} body=\\input{{sub/sec2}}\n\
+\\end{{document}}\n"
+        );
+        std::fs::write(doc_dir.join("main.tex"), &main_tex).unwrap();
+
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, None);
+        let _ = prime.render_revision().expect("prime");
+        drop(prime);
+        set_dir_mtime_past(&doc_dir.join("sub"), 30);
+
+        let out_png = out_dir.join("p2.png");
+        let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 2, 120, None);
+        if check_watch_no_spin {
+            let mut watch = WatchLoopState::new(doc_dir.join("main.tex"));
+            let _ = match watch.run_initial(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag} init failed: {other:?}"),
+            };
+            assert!(!watch.has_pending_change(), "{tag}: init no spin");
+            atomic_replace(&doc_dir.join("sub/sec2.tex"), "Sec2 v1 ATOMIC.\n");
+            let rep = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag} rev2 failed: {other:?}"),
+            };
+            assert_eq!(rep.mode, PreviewMode::Rebuild, "{tag}");
+            assert_eq!(rep.rebuild_reason, Some("nonadmissible"), "{tag}");
+            assert!(!watch.has_pending_change(), "{tag}: rev2 no spin");
+        } else {
+            let _ = runner.render_revision().expect("init");
+            if runner.needs_watch_pool_prime() {
+                let _ = runner.run_watch_pool_prime().expect("pool prime");
+            }
+            atomic_replace(&doc_dir.join("sub/sec2.tex"), "Sec2 v1 ATOMIC.\n");
+            let rep = runner.render_revision().expect("rev2");
+            assert_eq!(rep.mode, PreviewMode::Rebuild, "{tag}");
+            assert_eq!(rep.rebuild_reason, Some("nonadmissible"), "{tag}");
+        }
+        let o = run_clean_oracle(&format, &doc_dir, &root, &format!("o-{tag}"));
+        let o_rgb = oracle_full_page_rgb(&o.pdf_bytes, 2, 120, &root.join(format!("o-{tag}.pdf")));
+        assert_png_matches_oracle(&out_png, &o_rgb, false, tag);
+
+        runner.shutdown().expect("shutdown late dir probe runner");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn cli_preview_subdir_atomic_rapid_page_only_and_same_second_and_collisions() {
+    use std::time::{Duration, SystemTime};
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let set_dir_mtime_past = |dir: &Path, secs_ago: u64| {
+        let past = SystemTime::now() - Duration::from_secs(secs_ago);
+        let f = std::fs::File::open(dir).unwrap();
+        f.set_times(std::fs::FileTimes::new().set_modified(past))
+            .unwrap();
+    };
+    let atomic_replace = |path: &Path, text: &str| {
+        let tmp = path.parent().unwrap().join(format!(
+            ".{}.edtmp",
+            path.file_name().unwrap().to_string_lossy()
+        ));
+        std::fs::write(&tmp, text).unwrap();
+        std::fs::rename(&tmp, path).unwrap();
+    };
+
+    // 1. Rapid consecutive atomic replacements in --page-only mode (including
+    //    same-second replacements and potential ext4 inode recycling back to
+    //    world_0's inode): every step MUST succeed with exact oracle pixels and
+    //    ZERO durable writes!
+    {
+        let root = scratch("subdir-atomic-rapid-po");
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(doc_dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        std::fs::write(doc_dir.join("sub/sec2.tex"), "Rapid INIT.\n").unwrap();
+        std::fs::write(
+            doc_dir.join("main.tex"),
+            "\\documentclass{article}\n\\begin{document}\nPage one.\n\\newpage\n\\input{sub/sec2}\n\\end{document}\n",
+        )
+        .unwrap();
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, None);
+        let _ = prime.render_revision().expect("prime");
+        drop(prime);
+
+        let out_png = out_dir.join("p2.png");
+        let raw_args = vec![
+            "--watch".to_string(),
+            "--page-only".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            "2".to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+            "main.tex".to_string(),
+        ];
+        let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("runner");
+        let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+        let r0 = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("rapid po init failed: {other:?}"),
+        };
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        let pdf_fresh = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        let log_fresh = std::fs::read(doc_dir.join("main.log")).unwrap();
+        let aux_fresh = std::fs::read(doc_dir.join("main.aux")).unwrap();
+        let mut prev_png = std::fs::read(&out_png).unwrap();
+
+        for i in 1..=5 {
+            atomic_replace(
+                &doc_dir.join("sub/sec2.tex"),
+                &format!("Rapid V{i} {i}{i}{i}{i}.\n"),
+            );
+            assert!(watch.has_pending_change(), "rapid step {i}: pending");
+            let rep = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("rapid step {i} failed: {other:?}"),
+            };
+            assert!(
+                matches!(rep.mode, PreviewMode::PageOnly | PreviewMode::Rebuild),
+                "rapid step {i}: unexpected mode {:?}",
+                rep.mode
+            );
+            assert!(!watch.has_pending_change(), "rapid step {i}: no spin");
+            let cur_png = std::fs::read(&out_png).unwrap();
+            assert_ne!(cur_png, prev_png, "rapid step {i}: pixels must change");
+            prev_png = cur_png;
+            let o = run_clean_oracle(&format, &doc_dir, &root, &format!("o-rapid-{i}"));
+            let o_rgb =
+                oracle_full_page_rgb(&o.pdf_bytes, 2, 120, &root.join(format!("o-rapid-{i}.pdf")));
+            assert_png_matches_oracle(&out_png, &o_rgb, false, &format!("rapid-{i}"));
+            // Only Rebuild writes durable outputs in --page-only mode; PageOnly writes ZERO!
+            if rep.mode == PreviewMode::PageOnly {
+                assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+                assert_eq!(std::fs::read(doc_dir.join("main.log")).unwrap(), log_fresh);
+                assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), aux_fresh);
+            }
+        }
+        runner.shutdown().expect("shutdown rapid po");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 2. Sibling output creation (\openout=sub/new.dat) in both complete and
+    //    --page-only watch modes: must fail closed to Rebuild with exact
+    //    oracle parity and zero stale/partial writes on --page-only.
+    for page_only in [false, true] {
+        let tag = if page_only { "po" } else { "comp" };
+        let root = scratch(&format!("subdir-atomic-sibling-out-{tag}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(doc_dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+        std::fs::write(doc_dir.join("sub/sec2.tex"), "Initial body.\n").unwrap();
+        std::fs::write(
+            doc_dir.join("main.tex"),
+            "\\documentclass{article}\n\\newwrite\\outf\n\\begin{document}\nPage one.\n\\newpage\n\\input{sub/sec2}\n\\end{document}\n",
+        )
+        .unwrap();
+        let prime_png = out_dir.join("prime.png");
+        let mut prime = make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, None);
+        let _ = prime.render_revision().expect("prime");
+        drop(prime);
+        set_dir_mtime_past(&doc_dir.join("sub"), 30);
+
+        let out_png = out_dir.join("p2.png");
+        let mut raw_args = vec![
+            "--watch".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            "2".to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+        ];
+        if page_only {
+            raw_args.push("--page-only".to_string());
+        }
+        raw_args.push("main.tex".to_string());
+        let opts = match parse_preview_args(&raw_args).expect("parse opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("runner");
+        let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+        let _ = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: init failed: {other:?}"),
+        };
+        let parent = doc_dir.join("sub");
+        let original_time = std::fs::metadata(&parent).unwrap().modified().unwrap();
+        atomic_replace(
+            &doc_dir.join("sub/sec2.tex"),
+            "Sibling write body.\n\\immediate\\openout\\outf=sub/new.dat\n\\immediate\\write\\outf{hello}\n\\immediate\\closeout\\outf\n",
+        );
+        // Exercise the same-second path as well as a visible directory change.
+        if page_only {
+            std::fs::File::open(&parent)
+                .unwrap()
+                .set_modified(original_time)
+                .unwrap();
+        }
+        let rep = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: sibling output step failed: {other:?}"),
+        };
+        assert_eq!(
+            rep.mode,
+            PreviewMode::Rebuild,
+            "{tag}: sibling output must rebuild"
+        );
+        let o = run_clean_oracle(&format, &doc_dir, &root, &format!("o-sib-{tag}"));
+        let o_rgb =
+            oracle_full_page_rgb(&o.pdf_bytes, 2, 120, &root.join(format!("o-sib-{tag}.pdf")));
+        assert_png_matches_oracle(&out_png, &o_rgb, false, &format!("sib-{tag}"));
+        if !page_only {
+            assert_eq!(
+                std::fs::read_to_string(doc_dir.join("sub/new.dat"))
+                    .unwrap()
+                    .trim(),
+                "hello"
+            );
+        }
+        runner.shutdown().expect("shutdown sibling out");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

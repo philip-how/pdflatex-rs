@@ -662,6 +662,8 @@ pub(crate) struct EditGuard {
     late_lookups: Vec<LateLookup>,
     late_scalar_probes: Vec<(TargetIdentity, MetaProbeKind)>,
     late_lookup_bytes: usize,
+    checked_parent_dir_formats: Vec<Format>,
+    parent_scan: ParentScanBudget,
     pub(crate) poisoned: Option<EditMismatch>,
 }
 
@@ -690,6 +692,8 @@ impl EditGuard {
             late_lookups: Vec::new(),
             late_scalar_probes: Vec::new(),
             late_lookup_bytes: 0,
+            checked_parent_dir_formats: Vec::new(),
+            parent_scan: ParentScanBudget::default(),
             poisoned: None,
         }
     }
@@ -787,6 +791,31 @@ impl EditGuard {
         if origin == Some(LookupVia::Overlay) {
             return;
         }
+        if let Some(parent_dir) = self
+            .admitted_child
+            .as_ref()
+            .and_then(|child| child.parent_dir.as_ref())
+        {
+            if !self.checked_parent_dir_formats.contains(&format) {
+                if effective_format_can_touch_parent_dir_cached(
+                    &self.readset,
+                    format,
+                    parent_dir,
+                    &mut HashSet::new(),
+                    &mut self.parent_scan,
+                ) {
+                    self.note_poison(EditMismatch::new(
+                        "AdmittedParentDirObservedLate",
+                        format!(
+                            "resolver path for {format:?} touches {}",
+                            parent_dir.canonical.display()
+                        ),
+                    ));
+                    return;
+                }
+                self.checked_parent_dir_formats.push(format);
+            }
+        }
         let bytes = self.late_lookup_bytes.saturating_add(request.len());
         if self.late_lookups.len() >= MAX_LATE_LOOKUPS || bytes > MAX_LATE_LOOKUP_BYTES {
             self.note_poison(EditMismatch::new(
@@ -808,6 +837,24 @@ impl EditGuard {
                 return;
             }
             if let Some(child) = &self.admitted_child {
+                if let Some(parent_dir) = &child.parent_dir {
+                    if target_touches_parent_dir(target, parent_dir)
+                        || (self.readset.resolver_baseline.casefold
+                            && lookup_used_casefold_touching_parent_dir(
+                                &self.readset,
+                                format,
+                                request,
+                                target,
+                                parent_dir,
+                            ))
+                    {
+                        self.note_poison(EditMismatch::new(
+                            "AdmittedParentDirObservedLate",
+                            target.entry_path.display().to_string(),
+                        ));
+                        return;
+                    }
+                }
                 if target.id == child.canonical
                     || target.entry_path == child.canonical
                     || target.inode.is_some()
@@ -867,6 +914,19 @@ impl EditGuard {
             return;
         }
         if absence {
+            if let Some(parent_dir) = self
+                .admitted_child
+                .as_ref()
+                .and_then(|child| child.parent_dir.as_ref())
+            {
+                if lookup_request_touches_parent_dir(&self.readset, format, request, parent_dir) {
+                    self.note_poison(EditMismatch::new(
+                        "AdmittedParentDirObservedLate",
+                        String::from_utf8_lossy(request).into_owned(),
+                    ));
+                    return;
+                }
+            }
             if let Some(expected) = self.readset.expected_lookup(request, format) {
                 if expected.absent {
                     return;
@@ -908,6 +968,21 @@ impl EditGuard {
             return;
         }
         if let Some(child) = &self.admitted_child {
+            if let Some(parent_dir) = &child.parent_dir {
+                if target_fields_touch_parent_dir(
+                    &target.id,
+                    &target.entry_path,
+                    target.symlink.as_deref(),
+                    target.inode,
+                    parent_dir,
+                ) {
+                    self.note_poison(EditMismatch::new(
+                        "AdmittedParentDirObservedLate",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+            }
             if target.id == child.canonical
                 || target.entry_path == child.canonical
                 || target.inode.is_some()
@@ -1021,6 +1096,21 @@ impl EditGuard {
             return;
         }
         if let Some(child) = &self.admitted_child {
+            if let Some(parent_dir) = &child.parent_dir {
+                if target_fields_touch_parent_dir(
+                    &target.id,
+                    &target.entry_path,
+                    target.symlink.as_deref(),
+                    target.inode,
+                    parent_dir,
+                ) {
+                    self.note_poison(EditMismatch::new(
+                        "AdmittedParentDirObservedLate",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+            }
             if target.id == child.canonical
                 || target.entry_path == child.canonical
                 || target.inode.is_some()
@@ -1187,6 +1277,21 @@ impl EditGuard {
             return;
         }
         if let Some(child) = &self.admitted_child {
+            if let Some(parent_dir) = &child.parent_dir {
+                if target_fields_touch_parent_dir(
+                    &target.id,
+                    &target.entry_path,
+                    target.symlink.as_deref(),
+                    inode,
+                    parent_dir,
+                ) {
+                    self.note_poison(EditMismatch::new(
+                        "AdmittedParentDirObservedLate",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+            }
             if target.id == child.canonical
                 || target.entry_path == child.canonical
                 || inode.is_some()
@@ -1560,6 +1665,7 @@ struct ResolvedLookup {
     entry: PathBuf,
     via: LookupVia,
     canonical: Option<PathBuf>,
+    symlink: Option<PathBuf>,
 }
 
 struct VerifiedExternalFile {
@@ -1737,10 +1843,12 @@ impl<'a> ValidationCache<'a> {
             )
             .map(|(entry, via)| {
                 let canonical = self.canonicalize_cached(&entry);
+                let symlink = std::fs::read_link(&entry).ok();
                 ResolvedLookup {
                     entry,
                     via,
                     canonical,
+                    symlink,
                 }
             });
             self.lookup_cache.insert(key, resolved);
@@ -2127,6 +2235,7 @@ fn validate_readset_with_cache<'a>(
                     *origin,
                     target.as_ref(),
                     *absence,
+                    "LookupPathChanged",
                 )?;
             }
             Observation::OutputVersion { .. } | Observation::OutputWrite { .. } => {
@@ -2380,6 +2489,7 @@ fn validate_lookup_observation<'a, 'c>(
     origin: Option<LookupVia>,
     target: Option<&TargetIdentity>,
     absence: bool,
+    identity_mismatch_category: &'static str,
 ) -> Result<Option<&'c ResolvedLookup>, EditMismatch> {
     if origin == Some(LookupVia::Overlay) {
         return Ok(None);
@@ -2408,6 +2518,14 @@ fn validate_lookup_observation<'a, 'c>(
             String::from_utf8_lossy(request).into_owned(),
         ));
     }
+    if let Some(target) = target {
+        if resolved.entry != target.entry_path || resolved.symlink != target.symlink {
+            return Err(EditMismatch::new(
+                identity_mismatch_category,
+                target.entry_path.display().to_string(),
+            ));
+        }
+    }
     Ok(Some(resolved))
 }
 
@@ -2424,6 +2542,7 @@ fn validate_late_lookup<'a>(
         lookup.origin,
         lookup.target.as_ref(),
         lookup.absence,
+        "LateLookupIdentityChanged",
     )?;
     let Some(target) = &lookup.target else {
         return Ok(());
@@ -2437,7 +2556,7 @@ fn validate_late_lookup<'a>(
     if resolved.entry != target.entry_path
         || Some(resolved.via) != lookup.origin
         || resolved.canonical.as_ref() != Some(&target.id)
-        || std::fs::read_link(&resolved.entry).ok() != target.symlink
+        || resolved.symlink != target.symlink
     {
         return Err(EditMismatch::new(
             "LateLookupIdentityChanged",
@@ -3610,11 +3729,425 @@ fn target_touches_child(target: &TargetIdentity, child: &AdmittedChildEdit) -> b
             && (target.inode == child.before_inode() || target.inode == child.after_inode()))
 }
 
+// Bound each admission and each resumed guard across all search roots and
+// formats. Count hidden and regular entries too, even when no stat is needed.
+#[derive(Clone, Default)]
+struct ParentScanBudget {
+    dirs: usize,
+    probes: usize,
+}
+
+impl ParentScanBudget {
+    fn exhausted(&mut self) -> bool {
+        self.probes += 1;
+        self.probes > 8192
+    }
+}
+
+fn path_or_ancestor_aliases_parent_dir(
+    path: &Path,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    if parent_dir.matches_target_or_alias(path, path, None) {
+        return true;
+    }
+    let mut cur = path;
+    while let Some(parent) = cur.parent() {
+        if parent.as_os_str().is_empty() {
+            break;
+        }
+        if parent_dir.matches_target_or_alias(parent, parent, None) {
+            return true;
+        }
+        cur = parent;
+    }
+    false
+}
+
+fn target_fields_touch_parent_dir(
+    id: &Path,
+    entry_path: &Path,
+    symlink: Option<&Path>,
+    inode: Option<(u64, u64)>,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    if parent_dir.matches_target_or_alias(id, entry_path, inode) {
+        return true;
+    }
+    if symlink.is_some() || entry_path != id {
+        return path_or_ancestor_aliases_parent_dir(entry_path, parent_dir)
+            || path_or_ancestor_aliases_parent_dir(id, parent_dir);
+    }
+    false
+}
+
+fn target_touches_parent_dir(
+    target: &TargetIdentity,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    target_fields_touch_parent_dir(
+        &target.id,
+        &target.entry_path,
+        target.symlink.as_deref(),
+        target.inode,
+        parent_dir,
+    )
+}
+
+fn parse_expanded_search_element(
+    cwd: &Path,
+    raw: &str,
+) -> Option<(bool, PathBuf, bool, Vec<String>)> {
+    let (db_only, raw) = match raw.strip_prefix("!!") {
+        Some(rest) => (true, rest),
+        None => (false, raw),
+    };
+    if raw.is_empty() {
+        return None;
+    }
+    let absolute = raw.starts_with('/');
+    let (base_raw, suffix) = match raw.find("//") {
+        Some(pos) => (&raw[..pos], Some(&raw[pos + 2..])),
+        None => (raw, None),
+    };
+    let base_trimmed = base_raw.trim_end_matches('/');
+    let base = if base_trimmed.is_empty() {
+        if absolute { "/" } else { "." }
+    } else {
+        base_trimmed
+    };
+    let base_path = Path::new(base);
+    let resolved_base = if base_path.is_absolute() {
+        base_path.to_path_buf()
+    } else {
+        cwd.join(base_path)
+    };
+    let mut explicit_special_dirs = Vec::new();
+    if let Some(rest) = suffix {
+        for seg in rest.split('/') {
+            if !seg.is_empty() && seg != "." && (seg == ".." || seg.starts_with('.')) {
+                explicit_special_dirs.push(seg.to_string());
+            }
+        }
+    }
+    Some((
+        db_only,
+        resolved_base,
+        suffix.is_some(),
+        explicit_special_dirs,
+    ))
+}
+
+fn element_backed_by_loaded_db(readset: &EditReadset, resolved_base: &Path) -> bool {
+    let base = resolved_base.to_string_lossy();
+    let base = base.trim_end_matches('/');
+    readset.resolver_baseline.databases.iter().any(|db| {
+        if !db.loaded {
+            return false;
+        }
+        let root = db.root.to_string_lossy();
+        let root = root.trim_end_matches('/');
+        base == root || base.strip_prefix(root).is_some_and(|r| r.starts_with('/'))
+    })
+}
+
+fn recursive_search_base_can_touch_parent_dir(
+    resolved_base: &Path,
+    explicit_special_dirs: &[String],
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+    budget: &mut ParentScanBudget,
+) -> bool {
+    use std::collections::VecDeque;
+    use std::io::ErrorKind;
+    use std::os::unix::fs::MetadataExt;
+
+    if explicit_special_dirs.iter().any(|seg| seg == "..") {
+        return true;
+    }
+    let root_meta = match std::fs::metadata(resolved_base) {
+        Ok(meta) => meta,
+        Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            return false;
+        }
+        Err(_) => return true,
+    };
+    if !root_meta.is_dir() {
+        return false;
+    }
+    let root_key = (root_meta.dev(), root_meta.ino());
+    if root_key == (parent_dir.dev, parent_dir.ino) {
+        return true;
+    }
+    match std::fs::canonicalize(resolved_base) {
+        Ok(canon) if parent_dir.canonical.starts_with(&canon) => return true,
+        Ok(_) => {}
+        Err(_) => return true,
+    }
+
+    let mut visited: HashSet<(u64, u64)> = HashSet::new();
+    visited.insert(root_key);
+    let mut queue: VecDeque<PathBuf> = VecDeque::new();
+    queue.push_back(resolved_base.to_path_buf());
+
+    let consider_candidate_dir = |candidate: PathBuf,
+                                  visited: &mut HashSet<(u64, u64)>,
+                                  queue: &mut VecDeque<PathBuf>|
+     -> bool {
+        let meta = match std::fs::metadata(&candidate) {
+            Ok(meta) => meta,
+            Err(err) if matches!(err.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                return false;
+            }
+            Err(_) => return true,
+        };
+        if !meta.is_dir() {
+            return false;
+        }
+        let key = (meta.dev(), meta.ino());
+        if key == (parent_dir.dev, parent_dir.ino) {
+            return true;
+        }
+        match std::fs::canonicalize(&candidate) {
+            Ok(canon) if parent_dir.canonical.starts_with(&canon) => return true,
+            Ok(_) => {}
+            Err(_) => return true,
+        }
+        if visited.insert(key) {
+            if visited.len() > 256 {
+                return true;
+            }
+            queue.push_back(candidate);
+        }
+        false
+    };
+
+    while let Some(dir) = queue.pop_front() {
+        budget.dirs += 1;
+        if budget.dirs > 256 {
+            return true;
+        }
+        let Ok(iter) = std::fs::read_dir(&dir) else {
+            return true;
+        };
+        for entry in iter {
+            if budget.exhausted() {
+                return true;
+            }
+            let Ok(entry) = entry else {
+                return true;
+            };
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with('.') {
+                continue;
+            }
+            if entry.file_type().is_ok_and(|ft| ft.is_file()) {
+                continue;
+            }
+            if consider_candidate_dir(entry.path(), &mut visited, &mut queue) {
+                return true;
+            }
+        }
+        for special in explicit_special_dirs {
+            if budget.exhausted()
+                || consider_candidate_dir(dir.join(special), &mut visited, &mut queue)
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn resolver_baseline_touches_parent_dir(
+    readset: &EditReadset,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    if readset.resolver_baseline.casefold && parent_dir_has_case_collision(readset, parent_dir) {
+        return true;
+    }
+    for cfg in &readset.resolver_baseline.config_files {
+        if cfg.path.starts_with(&readset.cwd)
+            || path_or_ancestor_aliases_parent_dir(&cfg.path, parent_dir)
+        {
+            return true;
+        }
+    }
+    for db in &readset.resolver_baseline.databases {
+        if path_or_ancestor_aliases_parent_dir(&db.root, parent_dir) {
+            return true;
+        }
+        if std::fs::canonicalize(&db.root)
+            .ok()
+            .is_some_and(|canon| parent_dir.canonical.starts_with(&canon))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn effective_format_can_touch_parent_dir_cached(
+    readset: &EditReadset,
+    format: Format,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+    checked_recursive_bases: &mut HashSet<(PathBuf, Vec<String>)>,
+    budget: &mut ParentScanBudget,
+) -> bool {
+    for raw_path in readset.resolver.expand_path(format) {
+        if budget.exhausted() {
+            return true;
+        }
+        let Some(raw) = raw_path.to_str() else {
+            return true;
+        };
+        let Some((db_only, resolved_base, has_recurse, explicit_special_dirs)) =
+            parse_expanded_search_element(&readset.cwd, raw)
+        else {
+            continue;
+        };
+        if path_or_ancestor_aliases_parent_dir(&resolved_base, parent_dir) {
+            return true;
+        }
+        if db_only || element_backed_by_loaded_db(readset, &resolved_base) {
+            continue;
+        }
+        if has_recurse {
+            let key = (resolved_base.clone(), explicit_special_dirs.clone());
+            if checked_recursive_bases.insert(key)
+                && recursive_search_base_can_touch_parent_dir(
+                    &resolved_base,
+                    &explicit_special_dirs,
+                    parent_dir,
+                    budget,
+                )
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn lookup_request_touches_parent_dir(
+    readset: &EditReadset,
+    format: Format,
+    request: &[u8],
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let raw = Path::new(std::ffi::OsStr::from_bytes(request));
+    let abs = if raw.is_absolute() {
+        raw.to_path_buf()
+    } else {
+        readset.cwd.join(raw)
+    };
+    if path_or_ancestor_aliases_parent_dir(&abs, parent_dir) {
+        return true;
+    }
+    if raw.is_absolute() {
+        return false;
+    }
+    let has_slash = request.contains(&b'/');
+    if !has_slash && format != Format::Pk {
+        return false;
+    }
+    for raw_path in readset.resolver.expand_path(format) {
+        let Some(raw_str) = raw_path.to_str() else {
+            return true;
+        };
+        let Some((db_only, resolved_base, has_recurse, _)) =
+            parse_expanded_search_element(&readset.cwd, raw_str)
+        else {
+            continue;
+        };
+        if db_only || has_recurse || element_backed_by_loaded_db(readset, &resolved_base) {
+            continue;
+        }
+        if has_slash {
+            let candidate = resolved_base.join(raw);
+            if path_or_ancestor_aliases_parent_dir(&candidate, parent_dir) {
+                return true;
+            }
+        }
+        if format == Format::Pk {
+            let req_str = String::from_utf8_lossy(request);
+            let dpi = req_str
+                .rsplit_once('.')
+                .and_then(|(_, suffix)| {
+                    suffix
+                        .strip_suffix("pk")
+                        .or_else(|| suffix.strip_suffix("gf"))
+                })
+                .and_then(|digits| digits.parse::<u32>().ok())
+                .unwrap_or(600);
+            let dpi_dir = resolved_base.join(format!("dpi{dpi}"));
+            if path_or_ancestor_aliases_parent_dir(&dpi_dir, parent_dir) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn parent_dir_has_case_collision(
+    readset: &EditReadset,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    let entries = match &readset.expected_world {
+        Some(world) => world.entries(),
+        None => readset.local_baseline.entries.as_slice(),
+    };
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for entry in entries {
+        if entry.root == parent_dir.root
+            && entry.rel_path.parent() == Some(parent_dir.rel_path.as_path())
+        {
+            if let Some(name) = entry.rel_path.file_name() {
+                if !seen.insert(name.to_string_lossy().to_lowercase()) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn lookup_exact_case_match(request: &[u8], target: &TargetIdentity) -> bool {
+    let Some(req_str) = std::str::from_utf8(request).ok() else {
+        return false;
+    };
+    let Some(req_name) = Path::new(req_str).file_name().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    let Some(actual_name) = target.entry_path.file_name().and_then(|s| s.to_str()) else {
+        return false;
+    };
+    actual_name == req_name
+        || actual_name
+            .strip_prefix(req_name)
+            .is_some_and(|rest| rest.starts_with('.'))
+}
+
+fn lookup_used_casefold_touching_parent_dir(
+    readset: &EditReadset,
+    format: Format,
+    request: &[u8],
+    target: &TargetIdentity,
+    parent_dir: &super::continuity::AdmittedParentDirUpdate,
+) -> bool {
+    if lookup_exact_case_match(request, target) {
+        return false;
+    }
+    let in_parent = target.entry_path.parent() == Some(parent_dir.canonical.as_path())
+        || target.id.parent() == Some(parent_dir.canonical.as_path());
+    in_parent || lookup_request_touches_parent_dir(readset, format, request, parent_dir)
+}
+
 fn readset_observed_child(
     snapshot: &super::snapshot::SessionSnapshot,
     readset: &EditReadset,
     child: &AdmittedChildEdit,
-) -> bool {
+) -> Option<&'static str> {
     if snapshot.vm.host.output_aliases(&child.canonical)
         || snapshot
             .vm
@@ -3623,41 +4156,140 @@ fn readset_observed_child(
             .and_then(|layer| layer.output_aliases_child(child))
             .is_some()
     {
-        return true;
+        return Some("output aliases child");
+    }
+    if let Some(parent_dir) = &child.parent_dir {
+        if resolver_baseline_touches_parent_dir(readset, parent_dir) {
+            return Some("resolver baseline touches parent dir");
+        }
+        let mut formats: Vec<Format> = vec![Format::Tex];
+        for lookup in readset.inherited_late_lookups.iter() {
+            if lookup.origin != Some(LookupVia::Overlay) && !formats.contains(&lookup.format) {
+                formats.push(lookup.format);
+            }
+        }
+        for event in readset.observations.iter() {
+            if let Observation::Lookup { format, origin, .. } = event {
+                if *origin != Some(LookupVia::Overlay) && !formats.contains(format) {
+                    formats.push(*format);
+                }
+            }
+        }
+        let mut checked_recursive_bases = HashSet::new();
+        let mut budget = ParentScanBudget::default();
+        for format in formats {
+            if effective_format_can_touch_parent_dir_cached(
+                readset,
+                format,
+                parent_dir,
+                &mut checked_recursive_bases,
+                &mut budget,
+            ) {
+                return Some("resolver effective path touches parent dir");
+            }
+        }
     }
     if readset.inherited_late_lookups.iter().any(|lookup| {
-        lookup
+        if lookup
             .target
             .as_ref()
             .is_some_and(|target| target_touches_child(target, child))
+        {
+            return true;
+        }
+        if let Some(parent_dir) = &child.parent_dir {
+            if lookup.target.as_ref().is_some_and(|target| {
+                target_touches_parent_dir(target, parent_dir)
+                    || (readset.resolver_baseline.casefold
+                        && lookup_used_casefold_touching_parent_dir(
+                            readset,
+                            lookup.format,
+                            &lookup.request,
+                            target,
+                            parent_dir,
+                        ))
+            }) {
+                return true;
+            }
+            if lookup.absence
+                && lookup_request_touches_parent_dir(
+                    readset,
+                    lookup.format,
+                    &lookup.request,
+                    parent_dir,
+                )
+            {
+                return true;
+            }
+        }
+        false
     }) {
-        return true;
+        return Some("inherited late lookup observed child or parent dir");
     }
-    if readset.observations.iter().any(|event| match event {
-        Observation::SourceOpen { target, .. }
-        | Observation::Read { target, .. }
-        | Observation::Stat { target, .. }
-        | Observation::MetaProbe { target, .. }
-        | Observation::OpenInput { target, .. } => target_touches_child(target, child),
-        Observation::Lookup {
-            target: Some(target),
-            ..
-        } => target_touches_child(target, child),
-        _ => false,
+    if readset.observations.iter().any(|event| {
+        let touches_child = match event {
+            Observation::SourceOpen { target, .. }
+            | Observation::Read { target, .. }
+            | Observation::Stat { target, .. }
+            | Observation::MetaProbe { target, .. }
+            | Observation::OpenInput { target, .. } => target_touches_child(target, child),
+            Observation::Lookup {
+                target: Some(target),
+                ..
+            } => target_touches_child(target, child),
+            _ => false,
+        };
+        if touches_child {
+            return true;
+        }
+        let Some(parent_dir) = &child.parent_dir else {
+            return false;
+        };
+        match event {
+            Observation::SourceOpen { target, .. }
+            | Observation::Read { target, .. }
+            | Observation::Stat { target, .. }
+            | Observation::MetaProbe { target, .. }
+            | Observation::OpenInput { target, .. } => {
+                target_touches_parent_dir(target, parent_dir)
+            }
+            Observation::Lookup {
+                request,
+                format,
+                target,
+                absence,
+                ..
+            } => {
+                target.as_ref().is_some_and(|t| {
+                    target_touches_parent_dir(t, parent_dir)
+                        || (readset.resolver_baseline.casefold
+                            && lookup_used_casefold_touching_parent_dir(
+                                readset, *format, request, t, parent_dir,
+                            ))
+                }) || (*absence
+                    && lookup_request_touches_parent_dir(readset, *format, request, parent_dir))
+            }
+            _ => false,
+        }
     }) {
-        return true;
+        return Some("readset observation touched child or parent dir");
     }
     if let Some(ledger) = snapshot.vm.host.observation_ledger() {
         if ledger.entries().iter().any(|event| match event {
             Observation::OutputWrite { target, .. } | Observation::OutputVersion { target, .. } => {
                 target_touches_child(target, child)
+                    || child.parent_dir.as_ref().is_some_and(|parent_dir| {
+                        target_touches_parent_dir(target, parent_dir)
+                            || target.id.starts_with(&parent_dir.canonical)
+                            || target.entry_path.starts_with(&parent_dir.canonical)
+                    })
             }
             _ => false,
         }) {
-            return true;
+            return Some("ledger output touched child or parent dir");
         }
     }
-    false
+    None
 }
 
 /// Compute the edited suffix and validate raw-prefix/line association.
@@ -3765,11 +4397,11 @@ fn admit_inner(
                 format!("child aliases main source: {}", child.rel_path.display()),
             )));
         }
-        if readset_observed_child(snapshot, &readset, &child) {
+        if let Some(why) = readset_observed_child(snapshot, &readset, &child) {
             return Err(EditAdmissionError::ReadsetChanged(EditMismatch::new(
                 "LocalBaselineChanged",
                 format!(
-                    "child observed before checkpoint: {}",
+                    "child observed before checkpoint ({why}): {}",
                     child.rel_path.display()
                 ),
             )));
@@ -4206,6 +4838,43 @@ mod validate_readset_read_tests {
 
     use super::super::observation::LocalBaselineCaps;
     use super::*;
+
+    #[test]
+    fn subdir_atomic_recursive_budget_counts_hidden_files_across_roots() {
+        let fixture = ReadFixture::new("recursive-budget");
+        let root = &fixture.root;
+        let canonical = root.join("parent");
+        std::fs::create_dir(&canonical).unwrap();
+        let meta = std::fs::metadata(&canonical).unwrap();
+        let parent = super::super::continuity::AdmittedParentDirUpdate {
+            root: root.clone(),
+            rel_path: "parent".into(),
+            canonical,
+            dev: meta.dev(),
+            ino: meta.ino(),
+            nlink: meta.nlink(),
+            before_len: 0,
+            before_mtime: 0,
+            after_len: 0,
+            after_mtime: 0,
+            after_mtime_nsec: 0,
+            after_ctime: 0,
+            after_ctime_nsec: 0,
+        };
+        let mut budget = ParentScanBudget {
+            dirs: 0,
+            probes: 8191,
+        };
+        for (name, refuse) in [("a", false), ("b", true)] {
+            let dir = root.join(name);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::write(dir.join(".hidden"), b"").unwrap();
+            assert_eq!(
+                recursive_search_base_can_touch_parent_dir(&dir, &[], &parent, &mut budget),
+                refuse
+            );
+        }
+    }
 
     struct ReadFixture {
         root: PathBuf,

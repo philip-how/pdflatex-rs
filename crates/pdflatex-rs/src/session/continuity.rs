@@ -1131,6 +1131,130 @@ pub(crate) struct OwnWriteDelta {
 
 /// Attributed publication receipt.  It becomes usable only after the owner
 /// verifies the exact delta against its current world and advances `head`.
+/// Verified metadata transition for the immediate non-symlink parent
+/// directory of an [`AdmittedChildEdit`] when an editor atomically replaces
+/// the child file inside a subdirectory.  Directory identity (`dev`, `ino`,
+/// `nlink`) must remain unchanged; exact pre-edit and post-edit `(len, mtime)`
+/// are pinned and re-verified through publication.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AdmittedParentDirUpdate {
+    pub(crate) root: PathBuf,
+    pub(crate) rel_path: PathBuf,
+    pub(crate) canonical: PathBuf,
+    pub(crate) dev: u64,
+    pub(crate) ino: u64,
+    pub(crate) nlink: u64,
+    pub(crate) before_len: u64,
+    pub(crate) before_mtime: i64,
+    pub(crate) after_len: u64,
+    pub(crate) after_mtime: i64,
+    pub(crate) after_mtime_nsec: i64,
+    pub(crate) after_ctime: i64,
+    pub(crate) after_ctime_nsec: i64,
+}
+
+impl AdmittedParentDirUpdate {
+    pub(crate) fn matches_before(&self, entry: &LocalEntry) -> bool {
+        entry.root == self.root
+            && entry.rel_path == self.rel_path
+            && entry.kind == LocalKind::Directory
+            && entry.symlink.is_none()
+            && entry.inode == Some((self.dev, self.ino))
+            && entry.nlink == Some(self.nlink)
+            && entry.len == self.before_len
+            && entry.mtime == Some(self.before_mtime)
+            && entry.sha256.is_none()
+    }
+
+    pub(crate) fn matches_after(&self, entry: &LocalEntry) -> bool {
+        entry.root == self.root
+            && entry.rel_path == self.rel_path
+            && entry.kind == LocalKind::Directory
+            && entry.symlink.is_none()
+            && entry.inode == Some((self.dev, self.ino))
+            && entry.nlink == Some(self.nlink)
+            && entry.len == self.after_len
+            && entry.mtime == Some(self.after_mtime)
+            && entry.sha256.is_none()
+    }
+
+    pub(crate) fn matches_target_or_alias(
+        &self,
+        target_id: &Path,
+        target_entry: &Path,
+        target_inode: Option<(u64, u64)>,
+    ) -> bool {
+        if target_id == self.canonical
+            || target_entry == self.canonical
+            || target_inode == Some((self.dev, self.ino))
+        {
+            return true;
+        }
+        for candidate in [target_entry, target_id] {
+            if std::fs::canonicalize(candidate)
+                .ok()
+                .is_some_and(|canon| canon == self.canonical)
+            {
+                return true;
+            }
+            if let Ok(meta) = std::fs::metadata(candidate) {
+                use std::os::unix::fs::MetadataExt;
+                if (meta.dev(), meta.ino()) == (self.dev, self.ino) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    pub(crate) fn verify_current(&self) -> Result<(), String> {
+        let canonical = std::fs::canonicalize(&self.canonical).map_err(|error| {
+            format!(
+                "admitted child parent {} canonicalize failed: {error}",
+                self.canonical.display()
+            )
+        })?;
+        if canonical != self.canonical {
+            return Err(format!(
+                "admitted child parent {} canonical identity changed",
+                self.canonical.display()
+            ));
+        }
+        let meta = std::fs::symlink_metadata(&self.canonical).map_err(|error| {
+            format!(
+                "admitted child parent {} stat failed: {error}",
+                self.canonical.display()
+            )
+        })?;
+        if !meta.is_dir() || meta.file_type().is_symlink() {
+            return Err(format!(
+                "admitted child parent {} is not a non-symlink directory",
+                self.canonical.display()
+            ));
+        }
+        use std::os::unix::fs::MetadataExt;
+        let mtime = meta
+            .modified()
+            .ok()
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|duration| duration.as_secs() as i64);
+        if (meta.dev(), meta.ino()) != (self.dev, self.ino)
+            || meta.nlink() != self.nlink
+            || meta.len() != self.after_len
+            || mtime != Some(self.after_mtime)
+            || meta.mtime_nsec() != self.after_mtime_nsec
+            || meta.ctime() != self.after_ctime
+            || meta.ctime_nsec() != self.after_ctime_nsec
+        {
+            return Err(format!(
+                "admitted child parent {} metadata changed after admission",
+                self.canonical.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Verified single-file edit of one existing regular single-link local child
 /// file that was never observed before the selected checkpoint.  Carries both
 /// the exact pre-edit world entry state and the exact freshly verified
@@ -1143,6 +1267,7 @@ pub(crate) struct AdmittedChildEdit {
     pub(crate) canonical: PathBuf,
     pub(crate) before: KnownFileState,
     pub(crate) after: KnownFileState,
+    pub(crate) parent_dir: Option<AdmittedParentDirUpdate>,
 }
 
 impl AdmittedChildEdit {
@@ -1216,6 +1341,9 @@ impl AdmittedChildEdit {
                 "admitted child {} changed after admission",
                 self.canonical.display()
             ));
+        }
+        if let Some(parent_dir) = &self.parent_dir {
+            parent_dir.verify_current()?;
         }
         Ok(())
     }
@@ -1828,6 +1956,7 @@ impl ExpectedLocalWorld {
             ));
         }
         let mut matched_child = false;
+        let mut matched_parent_dir = false;
         for (expected, actual) in expected.iter().zip(actual.iter()) {
             if let Some(admitted) = child {
                 if expected.root == admitted.root && expected.rel_path == admitted.rel_path {
@@ -1843,6 +1972,20 @@ impl ExpectedLocalWorld {
                     }
                     matched_child = true;
                     continue;
+                }
+                if let Some(parent_dir) = &admitted.parent_dir {
+                    if expected.root == parent_dir.root && expected.rel_path == parent_dir.rel_path
+                    {
+                        if !parent_dir.matches_before(expected) || !parent_dir.matches_after(actual)
+                        {
+                            return Err(ContinuityError::StaleWorld(format!(
+                                "admitted child parent directory changed: {}",
+                                expected.rel_path.display()
+                            )));
+                        }
+                        matched_parent_dir = true;
+                        continue;
+                    }
                 }
             }
             if expected.root != actual.root
@@ -1868,6 +2011,14 @@ impl ExpectedLocalWorld {
                     admitted.rel_path.display()
                 )));
             }
+            if let Some(parent_dir) = &admitted.parent_dir {
+                if !matched_parent_dir {
+                    return Err(ContinuityError::StaleWorld(format!(
+                        "admitted child parent directory missing from world: {}",
+                        parent_dir.rel_path.display()
+                    )));
+                }
+            }
             admitted
                 .verify_current()
                 .map_err(ContinuityError::StaleWorld)?;
@@ -1876,8 +2027,11 @@ impl ExpectedLocalWorld {
     }
 
     /// Full bounded local scan looking for at most one modified existing
-    /// single-link regular local child file (excluding `main`), with zero
-    /// added, removed, renamed, directory, symlink, or hardlink changes.
+    /// single-link regular local child file (excluding `main`), optionally
+    /// accompanied solely by a metadata-only `(len, mtime)` update on its
+    /// immediate non-symlink parent directory (same `(dev, ino)` and `nlink`)
+    /// from an atomic replacement save, with zero added, removed, renamed,
+    /// symlink, hardlink, or unrelated directory changes.
     /// Returns `Ok(None)` when every non-main local entry is unchanged.
     pub(crate) fn detect_single_changed_regular_child(
         &self,
@@ -1905,7 +2059,8 @@ impl ExpectedLocalWorld {
                 "main-independent local entry count changed".into(),
             ));
         }
-        let mut changed: Option<(&LocalEntry, &LocalEntry)> = None;
+        let mut changed_file: Option<(&LocalEntry, &LocalEntry)> = None;
+        let mut changed_dir: Option<(&LocalEntry, &LocalEntry)> = None;
         for (exp, act) in expected.iter().zip(actual.iter()) {
             let same = exp.root == act.root
                 && exp.rel_path == act.rel_path
@@ -1919,14 +2074,29 @@ impl ExpectedLocalWorld {
             if same {
                 continue;
             }
-            if changed.is_some() {
-                return Err(ContinuityError::StaleWorld(
-                    "multiple local entries changed".into(),
-                ));
+            if exp.kind == LocalKind::Directory && act.kind == LocalKind::Directory {
+                if changed_dir.is_some() {
+                    return Err(ContinuityError::StaleWorld(
+                        "multiple local directories changed".into(),
+                    ));
+                }
+                changed_dir = Some((exp, act));
+            } else {
+                if changed_file.is_some() {
+                    return Err(ContinuityError::StaleWorld(
+                        "multiple local entries changed".into(),
+                    ));
+                }
+                changed_file = Some((exp, act));
             }
-            changed = Some((exp, act));
         }
-        let Some((exp, act)) = changed else {
+        let Some((exp, act)) = changed_file else {
+            if let Some((exp_dir, _)) = changed_dir {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "local entry changed: {}",
+                    exp_dir.rel_path.display()
+                )));
+            }
             return Ok(None);
         };
         if exp.root != act.root
@@ -1966,6 +2136,93 @@ impl ExpectedLocalWorld {
                 exp.rel_path.display()
             )));
         }
+        // A rename can leave both the directory size and whole-second mtime
+        // unchanged. Pin its parent whenever the child identity changed.
+        if changed_dir.is_none()
+            && exp.inode != act.inode
+            && let Some(rel) = exp.rel_path.parent().filter(|p| !p.as_os_str().is_empty())
+        {
+            changed_dir = Some(
+                expected
+                    .iter()
+                    .copied()
+                    .zip(actual.iter().copied())
+                    .find(|(entry, _)| {
+                        entry.root == exp.root
+                            && entry.rel_path == rel
+                            && entry.kind == LocalKind::Directory
+                    })
+                    .ok_or_else(|| {
+                        ContinuityError::StaleWorld("missing child parent directory".into())
+                    })?,
+            );
+        }
+        let parent_dir = if let Some((exp_dir, act_dir)) = changed_dir {
+            let expected_parent_rel = exp
+                .rel_path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty());
+            // An in-place edit cannot account for a directory metadata change.
+            if (exp_dev, exp_ino) == (act_dev, act_ino)
+                || expected_parent_rel != Some(exp_dir.rel_path.as_path())
+                || exp_dir.root != exp.root
+                || act_dir.root != exp.root
+                || act_dir.rel_path != exp_dir.rel_path
+                || exp_dir.symlink.is_some()
+                || act_dir.symlink.is_some()
+                || exp_dir.sha256.is_some()
+                || act_dir.sha256.is_some()
+            {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "unrelated local directory changed: {}",
+                    exp_dir.rel_path.display()
+                )));
+            }
+            let (Some((dir_dev, dir_ino)), Some(dir_nlink), Some(before_mtime), Some(after_mtime)) = (
+                exp_dir.inode.filter(|inode| act_dir.inode == Some(*inode)),
+                exp_dir.nlink.filter(|nlink| act_dir.nlink == Some(*nlink)),
+                exp_dir.mtime,
+                act_dir.mtime,
+            ) else {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "local directory identity or facts changed: {}",
+                    exp_dir.rel_path.display()
+                )));
+            };
+            let parent_canonical = exp_dir.root.join(&exp_dir.rel_path);
+            if canonical.parent() != Some(parent_canonical.as_path())
+                || !self.covers_publication(&parent_canonical, &parent_canonical)
+            {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "local child parent directory outside covered non-symlink path: {}",
+                    exp_dir.rel_path.display()
+                )));
+            }
+            let parent_meta = std::fs::symlink_metadata(&parent_canonical).map_err(|error| {
+                ContinuityError::StaleWorld(format!(
+                    "local child parent {} stat failed: {error}",
+                    parent_canonical.display()
+                ))
+            })?;
+            use std::os::unix::fs::MetadataExt;
+            Some(AdmittedParentDirUpdate {
+                root: exp_dir.root.clone(),
+                rel_path: exp_dir.rel_path.clone(),
+                canonical: parent_canonical,
+                dev: dir_dev,
+                ino: dir_ino,
+                nlink: dir_nlink,
+                before_len: exp_dir.len,
+                before_mtime,
+                after_len: act_dir.len,
+                after_mtime,
+                after_mtime_nsec: parent_meta.mtime_nsec(),
+                after_ctime: parent_meta.ctime(),
+                after_ctime_nsec: parent_meta.ctime_nsec(),
+            })
+        } else {
+            None
+        };
         let candidate = AdmittedChildEdit {
             root: exp.root.clone(),
             rel_path: exp.rel_path.clone(),
@@ -1986,6 +2243,7 @@ impl ExpectedLocalWorld {
                 mtime: act_mtime,
                 sha256: act_sha,
             },
+            parent_dir,
         };
         candidate
             .verify_current()
@@ -2163,6 +2421,40 @@ impl ExpectedLocalWorld {
             };
             next.entries[index] =
                 entry_from_receipt(&root, &rel, (*dev, *ino, *len, *mtime, *sha256));
+            if let Some(parent_dir) = &child.parent_dir {
+                if child.canonical.parent() != Some(parent_dir.canonical.as_path()) {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "admitted child parent {} does not match child parent",
+                        parent_dir.canonical.display()
+                    )));
+                }
+                let Some((p_root, p_rel)) = self.locate(&parent_dir.canonical) else {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "admitted child parent {} is outside the captured roots",
+                        parent_dir.canonical.display()
+                    )));
+                };
+                if p_root != parent_dir.root || p_rel != parent_dir.rel_path {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "admitted child parent {} does not match its root/relative path",
+                        parent_dir.canonical.display()
+                    )));
+                }
+                let Some(p_index) = self.entry_index(&p_root, &p_rel) else {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "admitted child parent {} has no captured entry",
+                        parent_dir.canonical.display()
+                    )));
+                };
+                if !parent_dir.matches_before(&self.entries[p_index]) {
+                    return Err(ContinuityError::ReceiptRefused(format!(
+                        "admitted child parent {} pre-edit facts do not match the captured world",
+                        parent_dir.canonical.display()
+                    )));
+                }
+                next.entries[p_index].len = parent_dir.after_len;
+                next.entries[p_index].mtime = Some(parent_dir.after_mtime);
+            }
         }
 
         self.apply_directory_deltas(receipt, &mut next)?;
@@ -2299,6 +2591,39 @@ impl ExpectedLocalWorld {
                         len: *len,
                         mtime: *mtime,
                     };
+                }
+                if let Some(parent_dir) = &child.parent_dir {
+                    if parent_dir.canonical.parent() == Some(delta.before.path.as_path()) {
+                        let Some(dir_name) = parent_dir.canonical.file_name() else {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "admitted child parent {} has no final name",
+                                parent_dir.canonical.display()
+                            )));
+                        };
+                        let Some(existing) =
+                            world_before.iter_mut().find(|entry| entry.name == dir_name)
+                        else {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "admitted child parent {} missing from captured directory",
+                                parent_dir.canonical.display()
+                            )));
+                        };
+                        if existing.kind != LocalKind::Directory
+                            || existing.symlink.is_some()
+                            || existing.dev != parent_dir.dev
+                            || existing.ino != parent_dir.ino
+                            || existing.nlink != parent_dir.nlink
+                            || existing.len != parent_dir.before_len
+                            || existing.mtime != parent_dir.before_mtime
+                        {
+                            return Err(ContinuityError::ReceiptRefused(format!(
+                                "admitted child parent {} directory entry does not match captured world",
+                                parent_dir.canonical.display()
+                            )));
+                        }
+                        existing.len = parent_dir.after_len;
+                        existing.mtime = parent_dir.after_mtime;
+                    }
                 }
             }
             if world_before != receipt_before {

@@ -1851,6 +1851,7 @@ fn selection_failure_reason(kind: &SelectionFailureKind) -> &'static str {
 
 fn is_late_unreceipted_edit_poison(first: &str) -> bool {
     first.starts_with("AdmittedChildAliasedByOutput:")
+        || first.starts_with("AdmittedParentDirObservedLate:")
         || first.starts_with("UnreceiptedExternalLookup:")
         || first.starts_with("UnreceiptedExternalAbsence:")
         || first.starts_with("UnreceiptedExternalScalarProbe:")
