@@ -703,7 +703,22 @@ fn exact_row(
 
 fn check_plain_state(vm: &crate::Vm) {
     assert_eq!(vm.total_pages, 0);
-    assert!(matches!(vm.cur_input().name, crate::InputName::File(0)));
+    let main_idx = vm
+        .input_stack
+        .iter()
+        .rposition(|level| {
+            matches!(level.name, crate::InputName::File(0))
+                && level.state != crate::LexState::TokenList
+        })
+        .expect("active main file frame at EndPreamble");
+    assert!(
+        vm.input_stack[main_idx + 1..].iter().all(|level| {
+            level.state == crate::LexState::TokenList && level.loc >= level.token_list_len()
+        }),
+        "EndPreamble must pause on File(0) or exhausted token-list frames directly above it"
+    );
+    // `\begin{document}` is line 2 of `plain_source()`; body line 3 must remain unread.
+    assert_eq!(vm.files[0].next, 2);
 }
 
 fn check_case_a_end(vm: &crate::Vm) {

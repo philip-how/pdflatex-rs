@@ -1102,6 +1102,34 @@ fn is_clean_main_file_boundary(vm: &Vm) -> bool {
         && vm.buffer[level.limit] == elc as u8
 }
 
+/// True at LaTeX2e's final `\ignorespaces` token at the very end of `\document`
+/// (after `.aux` input, `begindocument`, `\@preamblecmds`, and
+/// `begindocument/end` have all finished, with only exhausted token-list frames
+/// above `InputName::File(0)`).  Pausing here keeps body lines immediately
+/// following `\begin{document}` (e.g. `\title`, `\maketitle`,
+/// `\begin{abstract}`, `\includepdf`) unread in the main-source suffix instead
+/// of letting `\ignorespaces` expand them before `EndPreamble` triggers.
+fn is_end_of_document_ignorespaces(vm: &Vm) -> bool {
+    if vm.cur_cmd != crate::cmd::IGNORE_SPACES
+        || vm.after_token.is_some()
+        || !is_clean_main_file_boundary(vm)
+    {
+        return false;
+    }
+    let Some(main_idx) = vm.input_stack.iter().rposition(|level| {
+        matches!(level.name, InputName::File(0)) && level.state != crate::LexState::TokenList
+    }) else {
+        return false;
+    };
+    let above = &vm.input_stack[main_idx + 1..];
+    !above.is_empty()
+        && above.iter().all(|level| {
+            level.state == crate::LexState::TokenList
+                && level.index != crate::U_TEMPLATE
+                && level.loc >= level.token_list_len()
+        })
+}
+
 fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
     match boundary {
         SnapshotBoundary::AfterFirstShipout => vm.total_pages >= 1,
@@ -1110,7 +1138,8 @@ fn boundary_reached(vm: &Vm, boundary: SnapshotBoundary) -> bool {
         SnapshotBoundary::EndPreamble => {
             if vm.total_pages != 0
                 || vm.job_name.is_empty()
-                || !matches!(vm.cur_input().name, InputName::File(0))
+                || (!matches!(vm.cur_input().name, InputName::File(0))
+                    && !is_end_of_document_ignorespaces(vm))
             {
                 return false;
             }

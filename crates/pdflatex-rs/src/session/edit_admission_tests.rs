@@ -424,20 +424,25 @@ fn edit_negative_consumed_prefix_or_buffered_line_changed() {
     let run_root = root.join("run");
     copy_tree_preserving(&template, &run_root);
     let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
-    let mut edited = plain_source();
-    let marker = b"First page text";
-    let offset = edited
-        .windows(marker.len())
-        .position(|window| window == marker)
-        .expect("prefix marker");
-    edited[offset] = b'f';
-    std::fs::write(run_root.join("main.tex"), &edited).expect("prefix edit");
-    let error = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk);
-    let error = admission_err(error);
-    assert!(
-        matches!(error, EditAdmissionError::PrefixOrBufferedLineChanged),
-        "{error:?}"
-    );
+    // Mutate the buffered `\begin{document}` line (and also check preamble line).
+    for marker in [
+        b"\\begin{document}".as_slice(),
+        b"\\documentclass".as_slice(),
+    ] {
+        let mut edited = plain_source();
+        let offset = edited
+            .windows(marker.len())
+            .position(|window| window == marker)
+            .expect("prefix marker");
+        edited.insert(offset, b' ');
+        std::fs::write(run_root.join("main.tex"), &edited).expect("prefix edit");
+        let error = snapshot.admit_main_suffix_edit(&session, EditedInput::Disk);
+        let error = admission_err(error);
+        assert!(
+            matches!(error, EditAdmissionError::PrefixOrBufferedLineChanged),
+            "{error:?}"
+        );
+    }
     owner.discard();
     cleanup(&root);
 }
@@ -2479,5 +2484,206 @@ fn microtype_font_cfg_late_receipt_revalidates_changes_replacements_and_rejects_
     );
 
     owner.discard();
+    cleanup(&root);
+}
+
+#[test]
+fn edit_end_preamble_admits_first_body_line_after_begin_document() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-first-body-line");
+    let template = prepare_plain(&root);
+    let run_root = root.join("run");
+    copy_tree_preserving(&template, &run_root);
+    let (session, owner, snapshot) = paused_snapshot(&run_root, SnapshotBoundary::EndPreamble);
+
+    let mut edited = plain_source();
+    let marker = b"First page text";
+    let offset = edited
+        .windows(marker.len())
+        .position(|window| window == marker)
+        .expect("first body marker");
+    edited.splice(
+        offset..offset + marker.len(),
+        b"Edited first body line".iter().copied(),
+    );
+    std::fs::write(run_root.join("main.tex"), &edited).expect("write edited first body");
+
+    let admission = snapshot
+        .admit_main_suffix_edit(&session, EditedInput::Disk)
+        .expect("first line after \\begin{document} must be unread at EndPreamble");
+    let mut derived = snapshot
+        .instantiate_edited(admission)
+        .expect("instantiate edited");
+    let status = derived.try_continue().expect("continue edited");
+    assert!(!status.exit_failure);
+    let derived_artifacts = artifacts(&mut derived);
+    let derived_term = terminal(&derived);
+    owner.discard();
+
+    let clean_root = root.join("clean");
+    copy_tree_preserving(&template, &clean_root);
+    std::fs::write(clean_root.join("main.tex"), &edited).expect("write clean edited");
+    let clean_session = open_enabled(&clean_root);
+    let mut clean = start(&clean_session, "main.tex", "main");
+    assert!(!clean.try_run().expect("clean run").exit_failure);
+    assert_same_artifacts(
+        &artifacts(&mut clean),
+        &derived_artifacts,
+        "first body line",
+    );
+    assert_eq!(terminal(&clean), derived_term, "first body line terminal");
+    cleanup(&root);
+}
+
+#[test]
+fn edit_end_preamble_hooks_and_inline_begin_document_semantics() {
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-end-preamble-hooks");
+    // 1. \AtBeginDocument{\ignorespaces ...} and \g@addto@macro\document{...}
+    //    must NOT pause prematurely before those hooks finish.
+    let hook_src = b"\\documentclass{article}\n\
+\\makeatletter\n\
+\\AtBeginDocument{\\ignorespaces\\def\\hookflag{HOOK-OK}}\n\
+\\g@addto@macro\\document{\\def\\afterdocflag{AFTERDOC-OK}}\n\
+\\makeatother\n\
+\\begin{document}\n\
+\\title{Initial Title}\\author{Author}\\maketitle\n\
+Flags: \\hookflag{} and \\afterdocflag.\n\
+\\end{document}\n";
+    let hook_base = root.join("hook-base");
+    std::fs::create_dir_all(&hook_base).unwrap();
+    std::fs::write(hook_base.join("main.tex"), hook_src).unwrap();
+    let pass1_session = open_enabled(&hook_base);
+    let mut pass1 = start(&pass1_session, "main.tex", "main");
+    assert!(!pass1.try_run().unwrap().exit_failure);
+    pass1.commit().unwrap();
+
+    let hook_run = root.join("hook-run");
+    copy_tree_preserving(&hook_base, &hook_run);
+    let (session, owner, snapshot) = paused_snapshot(&hook_run, SnapshotBoundary::EndPreamble);
+    let mut resumed = snapshot.instantiate(&session).expect("instantiate hook");
+    assert!(!resumed.try_continue().unwrap().exit_failure);
+    let resumed_artifacts = artifacts(&mut resumed);
+    let resumed_term = terminal(&resumed);
+    owner.discard();
+
+    let hook_clean = root.join("hook-clean");
+    copy_tree_preserving(&hook_base, &hook_clean);
+    let clean_session = open_enabled(&hook_clean);
+    let mut clean = start(&clean_session, "main.tex", "main");
+    assert!(!clean.try_run().unwrap().exit_failure);
+    assert_same_artifacts(&artifacts(&mut clean), &resumed_artifacts, "hook resume");
+    assert_eq!(terminal(&clean), resumed_term, "hook resume terminal");
+
+    // 2. Standard \AtBeginDocument{\ignorespaces ...}: must pause ONLY at the
+    //    final \ignorespaces AFTER \hookflag is defined, keeping \title/\maketitle
+    //    unread and editable with byte-exact parity.
+    let std_hook_src = b"\\documentclass{article}\n\
+\\AtBeginDocument{\\ignorespaces\\def\\hookflag{HOOK-OK}}\n\
+\\begin{document}\n\
+\\title{Initial Title}\\author{Author}\\maketitle\n\
+Flag: \\hookflag.\n\
+\\end{document}\n";
+    let std_base = root.join("std-hook-base");
+    std::fs::create_dir_all(&std_base).unwrap();
+    std::fs::write(std_base.join("main.tex"), std_hook_src).unwrap();
+    let s1 = open_enabled(&std_base);
+    let mut p1 = start(&s1, "main.tex", "main");
+    assert!(!p1.try_run().unwrap().exit_failure);
+    p1.commit().unwrap();
+
+    let std_run = root.join("std-hook-run");
+    copy_tree_preserving(&std_base, &std_run);
+    let (std_session, std_owner, std_snap) =
+        paused_snapshot(&std_run, SnapshotBoundary::EndPreamble);
+    let std_edited = String::from_utf8(std_hook_src.to_vec())
+        .unwrap()
+        .replace("Initial Title", "Updated Title")
+        .into_bytes();
+    std::fs::write(std_run.join("main.tex"), &std_edited).unwrap();
+    let admission = std_snap
+        .admit_main_suffix_edit(&std_session, EditedInput::Disk)
+        .expect(
+            "\\title line after \\begin{document} must be unread after \\AtBeginDocument{\\ignorespaces}",
+        );
+    let mut derived = std_snap
+        .instantiate_edited(admission)
+        .expect("instantiate std hook edit");
+    assert!(!derived.try_continue().unwrap().exit_failure);
+    let derived_artifacts = artifacts(&mut derived);
+    let derived_term = terminal(&derived);
+    std_owner.discard();
+
+    let std_clean = root.join("std-hook-clean");
+    copy_tree_preserving(&std_base, &std_clean);
+    std::fs::write(std_clean.join("main.tex"), &std_edited).unwrap();
+    let sc = open_enabled(&std_clean);
+    let mut c = start(&sc, "main.tex", "main");
+    assert!(!c.try_run().unwrap().exit_failure);
+    assert_same_artifacts(
+        &artifacts(&mut c),
+        &derived_artifacts,
+        "std hook title edit",
+    );
+    assert_eq!(terminal(&c), derived_term, "std hook title edit terminal");
+
+    // 3. Inline text on the same line as \begin{document}: editing that line
+    //    must still be rejected as PrefixOrBufferedLineChanged, while editing
+    //    the following line must succeed with exact parity.
+    let inline_src = b"\\documentclass{article}\n\
+\\begin{document} Inline lead.\n\
+Second body line.\n\
+\\end{document}\n";
+    let inl_base = root.join("inline-base");
+    std::fs::create_dir_all(&inl_base).unwrap();
+    std::fs::write(inl_base.join("main.tex"), inline_src).unwrap();
+    let is1 = open_enabled(&inl_base);
+    let mut ip1 = start(&is1, "main.tex", "main");
+    assert!(!ip1.try_run().unwrap().exit_failure);
+    ip1.commit().unwrap();
+
+    let inl_run = root.join("inline-run");
+    copy_tree_preserving(&inl_base, &inl_run);
+    let (inl_session, inl_owner, inl_snap) =
+        paused_snapshot(&inl_run, SnapshotBoundary::EndPreamble);
+    let bad_inline = String::from_utf8(inline_src.to_vec())
+        .unwrap()
+        .replace("Inline lead.", "Changed lead.")
+        .into_bytes();
+    std::fs::write(inl_run.join("main.tex"), &bad_inline).unwrap();
+    let err = admission_err(inl_snap.admit_main_suffix_edit(&inl_session, EditedInput::Disk));
+    assert!(
+        matches!(err, EditAdmissionError::PrefixOrBufferedLineChanged),
+        "editing same line as \\begin{{document}} must reject: {err:?}"
+    );
+    let good_next = String::from_utf8(inline_src.to_vec())
+        .unwrap()
+        .replace("Second body line.", "Edited second body line.")
+        .into_bytes();
+    std::fs::write(inl_run.join("main.tex"), &good_next).unwrap();
+    let admission = inl_snap
+        .admit_main_suffix_edit(&inl_session, EditedInput::Disk)
+        .expect("line after inline \\begin{document} must be unread");
+    let mut derived = inl_snap
+        .instantiate_edited(admission)
+        .expect("instantiate inline next edit");
+    assert!(!derived.try_continue().unwrap().exit_failure);
+    let derived_artifacts = artifacts(&mut derived);
+    let derived_term = terminal(&derived);
+    inl_owner.discard();
+
+    let inl_clean = root.join("inline-clean");
+    copy_tree_preserving(&inl_base, &inl_clean);
+    std::fs::write(inl_clean.join("main.tex"), &good_next).unwrap();
+    let ic = open_enabled(&inl_clean);
+    let mut c = start(&ic, "main.tex", "main");
+    assert!(!c.try_run().unwrap().exit_failure);
+    assert_same_artifacts(&artifacts(&mut c), &derived_artifacts, "inline next line");
+    assert_eq!(terminal(&c), derived_term, "inline next line terminal");
+
     cleanup(&root);
 }
