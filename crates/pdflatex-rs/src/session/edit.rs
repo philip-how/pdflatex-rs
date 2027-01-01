@@ -21,8 +21,8 @@ use std::sync::{Arc, Mutex};
 use pdflatex_rs_kpse::{Format, Kpse};
 
 use super::continuity::{
-    verify_source_request, ContinuityAdmission, ContinuityTicket, ExpectedLocalWorld,
-    MainSourceIdentity,
+    AdmittedChildEdit, ContinuityAdmission, ContinuityTicket, ExpectedLocalWorld,
+    MainSourceIdentity, verify_source_request,
 };
 use super::io::{FileLayer, LookupVia, ReadMode, Target};
 use super::observation::{
@@ -623,6 +623,9 @@ pub(crate) struct SessionEditAdmission {
     /// immutable binding/baseline.  `None` on the ordinary path and never a
     /// caller-supplied value.
     pub(crate) parent_revision: Option<SourceRevisionWitness>,
+    /// Verified single-child edit admitted when `main` is unchanged and
+    /// exactly one unobserved existing regular local child changed.
+    pub(crate) admitted_child: Option<AdmittedChildEdit>,
 }
 
 const MAX_LATE_RESOURCES: usize = 4096;
@@ -653,6 +656,7 @@ pub(crate) struct EditGuard {
     pub(crate) source: MainSourceBaseline,
     pub(crate) admitted_raw_sha256: [u8; 32],
     pub(crate) admitted_raw_len: u64,
+    pub(crate) admitted_child: Option<AdmittedChildEdit>,
     pub(crate) late_resources: Vec<LateResource>,
     pub(crate) late_hashed_bytes: u64,
     late_lookups: Vec<LateLookup>,
@@ -680,6 +684,7 @@ impl EditGuard {
             source,
             admitted_raw_sha256,
             admitted_raw_len,
+            admitted_child: None,
             late_resources: Vec::new(),
             late_hashed_bytes: 0,
             late_lookups: Vec::new(),
@@ -687,6 +692,11 @@ impl EditGuard {
             late_lookup_bytes: 0,
             poisoned: None,
         }
+    }
+
+    pub(crate) fn with_admitted_child(mut self, child: Option<AdmittedChildEdit>) -> Self {
+        self.admitted_child = child;
+        self
     }
 
     /// Move, rather than reconstruct, every inherited late obligation and its
@@ -797,6 +807,33 @@ impl EditGuard {
             if target.id == self.source.canonical {
                 return;
             }
+            if let Some(child) = &self.admitted_child {
+                if target.id == child.canonical
+                    || target.entry_path == child.canonical
+                    || target.inode.is_some()
+                        && (target.inode == child.before_inode()
+                            || target.inode == child.after_inode())
+                {
+                    if target.symlink.is_some() || target.entry_path != child.canonical {
+                        self.note_poison(EditMismatch::new(
+                            "UnreceiptedExternalLookup",
+                            target.entry_path.display().to_string(),
+                        ));
+                        return;
+                    }
+                    let matches_exact = target.id == child.canonical
+                        && target.inode == child.after_inode()
+                        && (target.nlink.is_none() || target.nlink == Some(1))
+                        && child.verify_current().is_ok();
+                    if !matches_exact {
+                        self.note_poison(EditMismatch::new(
+                            "LocalBaselineChanged",
+                            target.entry_path.display().to_string(),
+                        ));
+                    }
+                    return;
+                }
+            }
             if self.readset.knows_target(&target.id) {
                 return;
             }
@@ -869,6 +906,44 @@ impl EditGuard {
                 ));
             }
             return;
+        }
+        if let Some(child) = &self.admitted_child {
+            if target.id == child.canonical
+                || target.entry_path == child.canonical
+                || target.inode.is_some()
+                    && (target.inode == child.before_inode() || target.inode == child.after_inode())
+            {
+                if target.symlink.is_some() {
+                    self.note_poison(EditMismatch::new(
+                        "UnsupportedLocalSymlinkRead",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                if target.entry_path != child.canonical {
+                    self.note_poison(EditMismatch::new(
+                        "UnreceiptedExternalRead",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                let matches_exact = target.id == child.canonical
+                    && child
+                        .after_regular()
+                        .is_some_and(|(dev, ino, nlink, len, _, sha256)| {
+                            nlink == 1
+                                && target.inode == Some((dev, ino))
+                                && data.len() as u64 == len
+                                && crate::checkpoint::sha256(data) == sha256
+                        });
+                if !matches_exact {
+                    self.note_poison(EditMismatch::new(
+                        "LocalBaselineChanged",
+                        target.entry_path.display().to_string(),
+                    ));
+                }
+                return;
+            }
         }
         if let Some(expected) = self.readset.expected_whole_hash(&target.id) {
             if crate::checkpoint::sha256(data) != expected {
@@ -944,6 +1019,49 @@ impl EditGuard {
                 ));
             }
             return;
+        }
+        if let Some(child) = &self.admitted_child {
+            if target.id == child.canonical
+                || target.entry_path == child.canonical
+                || target.inode.is_some()
+                    && (target.inode == child.before_inode() || target.inode == child.after_inode())
+            {
+                if target.symlink.is_some() {
+                    self.note_poison(EditMismatch::new(
+                        "UnsupportedLocalSymlinkScalarProbe",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                if target.entry_path != child.canonical {
+                    self.note_poison(EditMismatch::new(
+                        "UnreceiptedExternalScalarProbe",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                let matches_exact = target.id == child.canonical
+                    && child
+                        .after_regular()
+                        .is_some_and(|(dev, ino, nlink, len, mtime, _)| {
+                            nlink == 1
+                                && target.inode == Some((dev, ino))
+                                && match probe {
+                                    MetaProbeKind::Size { len: probed } => *probed == len,
+                                    MetaProbeKind::ModDate { mtime: probed } => {
+                                        *probed == Some(mtime)
+                                    }
+                                    MetaProbeKind::Unavailable => false,
+                                }
+                        });
+                if !matches_exact {
+                    self.note_poison(EditMismatch::new(
+                        "LocalBaselineChanged",
+                        target.entry_path.display().to_string(),
+                    ));
+                }
+                return;
+            }
         }
         if self
             .late_resources
@@ -1068,6 +1186,45 @@ impl EditGuard {
             }
             return;
         }
+        if let Some(child) = &self.admitted_child {
+            if target.id == child.canonical
+                || target.entry_path == child.canonical
+                || inode.is_some()
+                    && (inode == child.before_inode() || inode == child.after_inode())
+            {
+                if target.symlink.is_some() {
+                    self.note_poison(EditMismatch::new(
+                        "UnsupportedLocalSymlinkStat",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                if target.entry_path != child.canonical {
+                    self.note_poison(EditMismatch::new(
+                        "UnreceiptedExternalStat",
+                        target.entry_path.display().to_string(),
+                    ));
+                    return;
+                }
+                let matches_exact = target.id == child.canonical
+                    && child.after_regular().is_some_and(
+                        |(dev, ino, exp_nlink, exp_len, exp_mtime, _)| {
+                            exp_nlink == 1
+                                && len == exp_len
+                                && mtime == Some(exp_mtime)
+                                && inode == Some((dev, ino))
+                                && nlink == Some(1)
+                        },
+                    );
+                if !matches_exact {
+                    self.note_poison(EditMismatch::new(
+                        "LocalBaselineChanged",
+                        target.entry_path.display().to_string(),
+                    ));
+                }
+                return;
+            }
+        }
         if let Some(expected) = self.readset.expected_stat(&target.id) {
             if expected.0 != len
                 || expected.1 != mtime
@@ -1118,9 +1275,31 @@ impl EditGuard {
         ));
     }
 
+    pub(crate) fn check_output(&mut self, target: &Target) {
+        if self.poisoned.is_some() {
+            return;
+        }
+        if let Some(child) = &self.admitted_child {
+            if super::io::target_aliases_child(target, child) {
+                self.note_poison(EditMismatch::new(
+                    "AdmittedChildAliasedByOutput",
+                    target.entry_path.display().to_string(),
+                ));
+            }
+        }
+    }
+
     pub(crate) fn revalidate(&mut self, layer: &FileLayer) -> Result<(), EditMismatch> {
         if let Some(poison) = &self.poisoned {
             return Err(poison.clone());
+        }
+        if let Some(child) = &self.admitted_child {
+            if let Some(path) = layer.output_aliases_child(child) {
+                return Err(EditMismatch::new(
+                    "AdmittedChildAliasedByOutput",
+                    path.display().to_string(),
+                ));
+            }
         }
         if self.source.origin == MainSourceOrigin::Disk {
             let bytes = std::fs::read(&self.source.canonical).map_err(|error| {
@@ -1170,6 +1349,11 @@ impl EditGuard {
                 ));
             }
         }
+        if let Some(child) = &self.admitted_child {
+            child
+                .verify_current()
+                .map_err(|detail| EditMismatch::new("LocalBaselineChanged", detail))?;
+        }
         let mut cache = ValidationCache::new(
             &self.readset,
             self.readset.resolver.fresh_readonly_validation_view(),
@@ -1200,7 +1384,12 @@ impl EditGuard {
         for (target, probe) in &self.late_scalar_probes {
             cache.validate_scalar_probe(target, probe)?;
         }
-        validate_readset_with_cache(&self.readset, &self.source, &mut cache)
+        validate_readset_with_cache(
+            &self.readset,
+            &self.source,
+            self.admitted_child.as_ref(),
+            &mut cache,
+        )
     }
 }
 
@@ -1732,16 +1921,25 @@ pub(crate) fn validate_readset(
     readset: &EditReadset,
     main: &MainSourceBaseline,
 ) -> Result<(), EditMismatch> {
+    validate_readset_with_child(readset, main, None)
+}
+
+fn validate_readset_with_child(
+    readset: &EditReadset,
+    main: &MainSourceBaseline,
+    child: Option<&AdmittedChildEdit>,
+) -> Result<(), EditMismatch> {
     let mut cache = ValidationCache::new(
         readset,
         readset.resolver.fresh_readonly_validation_view(),
     );
-    validate_readset_with_cache(readset, main, &mut cache)
+    validate_readset_with_cache(readset, main, child, &mut cache)
 }
 
 fn validate_readset_with_cache<'a>(
     readset: &'a EditReadset,
     main: &MainSourceBaseline,
+    child: Option<&AdmittedChildEdit>,
     cache: &mut ValidationCache<'a>,
 ) -> Result<(), EditMismatch> {
     readset.validate_policy()?;
@@ -1947,7 +2145,7 @@ fn validate_readset_with_cache<'a>(
             }
         }
     }
-    revalidate_local(readset, main)?;
+    revalidate_local(readset, main, child)?;
     Ok(())
 }
 
@@ -2249,11 +2447,17 @@ fn validate_late_lookup<'a>(
     validate_external_identity(target)
 }
 
-fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<(), EditMismatch> {
+fn revalidate_local(
+    readset: &EditReadset,
+    main: &MainSourceBaseline,
+    child: Option<&AdmittedChildEdit>,
+) -> Result<(), EditMismatch> {
     if let Some(world) = &readset.expected_world {
-        world.validate_current(&main.canonical).map_err(|error| {
-            EditMismatch::new("LocalBaselineChanged", format!("derived world: {error}"))
-        })?;
+        world
+            .validate_current_with_child(&main.canonical, child)
+            .map_err(|error| {
+                EditMismatch::new("LocalBaselineChanged", format!("derived world: {error}"))
+            })?;
         return Ok(());
     }
     let expected = &readset.local_baseline;
@@ -2262,6 +2466,14 @@ fn revalidate_local(readset: &EditReadset, main: &MainSourceBaseline) -> Result<
             "LocalBaselineUnavailable",
             "captured local baseline overflowed",
         ));
+    }
+    if let Some(child) = child {
+        let world = ExpectedLocalWorld::from_captured(expected)
+            .map_err(|error| EditMismatch::new("LocalBaselineUnavailable", format!("{error}")))?;
+        world
+            .validate_current_with_child(&main.canonical, Some(child))
+            .map_err(|error| EditMismatch::new("LocalBaselineChanged", format!("{error}")))?;
+        return Ok(());
     }
     let current = LocalBaselineFingerprint::capture(&expected.roots, expected.caps);
     if !current.edit_available() {
@@ -3366,11 +3578,112 @@ fn empty_prefix(next_line: usize, lines: &[Vec<u8>]) -> MainPrefixIdentity {
     }
 }
 
+fn detect_single_changed_regular_child(
+    readset: &EditReadset,
+    main: &MainSourceBaseline,
+) -> Result<Option<AdmittedChildEdit>, EditMismatch> {
+    if let Some(world) = &readset.expected_world {
+        return world
+            .detect_single_changed_regular_child(&main.canonical)
+            .map_err(|error| {
+                EditMismatch::new("LocalBaselineChanged", format!("derived world: {error}"))
+            });
+    }
+    let expected = &readset.local_baseline;
+    if !expected.edit_available() {
+        return Err(EditMismatch::new(
+            "LocalBaselineUnavailable",
+            "captured local baseline overflowed",
+        ));
+    }
+    let world = ExpectedLocalWorld::from_captured(expected)
+        .map_err(|error| EditMismatch::new("LocalBaselineUnavailable", format!("{error}")))?;
+    world
+        .detect_single_changed_regular_child(&main.canonical)
+        .map_err(|error| EditMismatch::new("LocalBaselineChanged", format!("{error}")))
+}
+
+fn target_touches_child(target: &TargetIdentity, child: &AdmittedChildEdit) -> bool {
+    target.id == child.canonical
+        || target.entry_path == child.canonical
+        || (target.inode.is_some()
+            && (target.inode == child.before_inode() || target.inode == child.after_inode()))
+}
+
+fn readset_observed_child(
+    snapshot: &super::snapshot::SessionSnapshot,
+    readset: &EditReadset,
+    child: &AdmittedChildEdit,
+) -> bool {
+    if snapshot.vm.host.output_aliases(&child.canonical)
+        || snapshot
+            .vm
+            .host
+            .attempt_layer()
+            .and_then(|layer| layer.output_aliases_child(child))
+            .is_some()
+    {
+        return true;
+    }
+    if readset.inherited_late_lookups.iter().any(|lookup| {
+        lookup
+            .target
+            .as_ref()
+            .is_some_and(|target| target_touches_child(target, child))
+    }) {
+        return true;
+    }
+    if readset.observations.iter().any(|event| match event {
+        Observation::SourceOpen { target, .. }
+        | Observation::Read { target, .. }
+        | Observation::Stat { target, .. }
+        | Observation::MetaProbe { target, .. }
+        | Observation::OpenInput { target, .. } => target_touches_child(target, child),
+        Observation::Lookup {
+            target: Some(target),
+            ..
+        } => target_touches_child(target, child),
+        _ => false,
+    }) {
+        return true;
+    }
+    if let Some(ledger) = snapshot.vm.host.observation_ledger() {
+        if ledger.entries().iter().any(|event| match event {
+            Observation::OutputWrite { target, .. } | Observation::OutputVersion { target, .. } => {
+                target_touches_child(target, child)
+            }
+            _ => false,
+        }) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Compute the edited suffix and validate raw-prefix/line association.
 pub(crate) fn admit(
     snapshot: &super::snapshot::SessionSnapshot,
     session: &Session,
     edited: EditedInput<'_>,
+) -> Result<SessionEditAdmission, EditAdmissionError> {
+    admit_inner(snapshot, session, edited, false)
+}
+
+/// Opt-in watch-scoped admission that also admits a single unobserved regular
+/// local child edit when `main` is unchanged on disk.
+pub(crate) fn admit_or_unobserved_child(
+    snapshot: &super::snapshot::SessionSnapshot,
+    session: &Session,
+    edited: EditedInput<'_>,
+) -> Result<SessionEditAdmission, EditAdmissionError> {
+    admit_inner(snapshot, session, edited, true)
+}
+
+fn admit_inner(
+    snapshot: &super::snapshot::SessionSnapshot,
+    session: &Session,
+    edited: EditedInput<'_>,
+    allow_child_edit: bool,
 ) -> Result<SessionEditAdmission, EditAdmissionError> {
     let (source, prefix) = match &snapshot.edit_baseline {
         EditSnapshotBaseline::Available { source, prefix } => (source.clone(), prefix.clone()),
@@ -3410,11 +3723,14 @@ pub(crate) fn admit(
     if lines[..prefix.next_line] != snapshot.vm.files[0].lines[..prefix.next_line] {
         return Err(EditAdmissionError::PrefixOrBufferedLineChanged);
     }
-    if translated_lines_sha256(&lines) == source.translated_lines_sha256 {
+    let edited_raw_sha256 = crate::checkpoint::sha256(&edited_raw);
+    let same_lines = translated_lines_sha256(&lines) == source.translated_lines_sha256;
+    let same_raw = edited_raw_sha256 == source.raw_sha256;
+    if same_lines != same_raw {
         return Err(EditAdmissionError::NoUnreadSuffix);
     }
-    let edited_raw_sha256 = crate::checkpoint::sha256(&edited_raw);
-    if edited_raw_sha256 == source.raw_sha256 {
+    let main_unchanged = same_lines && same_raw;
+    if main_unchanged && (!allow_child_edit || source.origin != MainSourceOrigin::Disk) {
         return Err(EditAdmissionError::NoUnreadSuffix);
     }
     let mut readset = build_readset(snapshot, session)?;
@@ -3428,7 +3744,42 @@ pub(crate) fn admit(
     if let Some(admission) = &continuity {
         readset.expected_world = Some(Arc::clone(&admission.expected_world));
     }
-    validate_readset(&readset, &source).map_err(EditAdmissionError::ReadsetChanged)?;
+    let admitted_child = if main_unchanged {
+        let Some(child) = detect_single_changed_regular_child(&readset, &source)
+            .map_err(EditAdmissionError::ReadsetChanged)?
+        else {
+            return Err(EditAdmissionError::NoUnreadSuffix);
+        };
+        let current_main_inode = {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(&source.canonical)
+                .ok()
+                .filter(|meta| meta.is_file())
+                .map(|meta| (meta.dev(), meta.ino()))
+        };
+        if child.protects(&source.canonical, source.inode_at_open)
+            || child.protects(&source.entry_path, current_main_inode)
+        {
+            return Err(EditAdmissionError::ReadsetChanged(EditMismatch::new(
+                "LocalBaselineChanged",
+                format!("child aliases main source: {}", child.rel_path.display()),
+            )));
+        }
+        if readset_observed_child(snapshot, &readset, &child) {
+            return Err(EditAdmissionError::ReadsetChanged(EditMismatch::new(
+                "LocalBaselineChanged",
+                format!(
+                    "child observed before checkpoint: {}",
+                    child.rel_path.display()
+                ),
+            )));
+        }
+        Some(child)
+    } else {
+        None
+    };
+    validate_readset_with_child(&readset, &source, admitted_child.as_ref())
+        .map_err(EditAdmissionError::ReadsetChanged)?;
     if !env_matches(session, &readset.resolver_baseline) {
         return Err(EditAdmissionError::ResolverChanged(
             "captured environment digest changed".into(),
@@ -3450,6 +3801,7 @@ pub(crate) fn admit(
         readset,
         continuity,
         parent_revision,
+        admitted_child,
     })
 }
 
@@ -3706,7 +4058,8 @@ pub(crate) fn derive(
         admission.source.clone(),
         admission.edited_raw_sha256,
         edited_raw_len,
-    );
+    )
+    .with_admitted_child(admission.admitted_child.clone());
     layer.install_derived_edit_guard(guard);
     Ok(vm)
 }

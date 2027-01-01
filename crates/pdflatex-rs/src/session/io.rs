@@ -701,6 +701,31 @@ impl FileLayer {
             .any(|entry| entry.origin == EntryOrigin::Output && entry.target.id == id)
     }
 
+    pub(crate) fn output_aliases_child(
+        &self,
+        child: &super::continuity::AdmittedChildEdit,
+    ) -> Option<PathBuf> {
+        for entry in self.overlay.values() {
+            if entry.origin != EntryOrigin::Output {
+                continue;
+            }
+            if target_aliases_child(&entry.target, child) {
+                return Some(entry.target.entry_path.clone());
+            }
+            let current = self.resolve(&entry.target.entry_path);
+            if target_aliases_child(&current, child) {
+                return Some(entry.target.entry_path.clone());
+            }
+        }
+        None
+    }
+
+    fn guard_output(&mut self, target: &Target) {
+        if let Some(guard) = self.edit_guard.as_mut() {
+            guard.check_output(target);
+        }
+    }
+
     fn guard_lookup(
         &mut self,
         request: &[u8],
@@ -1790,6 +1815,7 @@ impl FileLayer {
                 preexisting_symlink,
             });
         }
+        self.guard_output(&target);
         let id = target.id.clone();
         self.overlay.insert(
             id.clone(),
@@ -1851,6 +1877,7 @@ impl FileLayer {
                 preexisting_symlink: target.symlink.is_some(),
             });
         }
+        self.guard_output(&target);
         let id = target.id.clone();
         self.overlay.insert(
             id.clone(),
@@ -2097,6 +2124,7 @@ impl FileLayer {
         } else {
             None
         };
+        self.guard_output(&target);
         self.overlay.insert(
             id.clone(),
             FileEntry {
@@ -2255,6 +2283,16 @@ impl FileLayer {
                         role: *role,
                         path: entry_path,
                         reason: "continuity publication aliases the main source".into(),
+                    });
+                }
+                if guard.child_edit.as_ref().is_some_and(|child| {
+                    child.protects(&entry.target.id, entry.target.inode)
+                        || child.protects(&entry_path, None)
+                }) {
+                    return Err(CommitError::ContinuityRefused {
+                        role: *role,
+                        path: entry_path,
+                        reason: "continuity publication aliases the admitted child edit".into(),
                     });
                 }
             }
@@ -2608,7 +2646,7 @@ impl FileLayer {
                 })?;
             guard
                 .world
-                .validate_current(&guard.main.canonical)
+                .validate_current_with_child(&guard.main.canonical, guard.child_edit.as_ref())
                 .map_err(|error| CommitError::ContinuityRefused {
                     role: PublishRole::Output,
                     path: guard.main.canonical.clone(),
@@ -2769,13 +2807,24 @@ impl FileLayer {
             let delta = Self::finish_own_writes(plan, own_receipts, &published)?;
             if let Some(guard) = self.continuity.take() {
                 let path = guard.main.entry_path.clone();
+                if let Some(child) = &guard.child_edit {
+                    if let Err(reason) = child.verify_current() {
+                        return Err(CommitError::ContinuityUnknown {
+                            published,
+                            role: PublishRole::Output,
+                            path: child.canonical.clone(),
+                            reason: format!("admitted child changed during publication: {reason}"),
+                        });
+                    }
+                }
                 let receipt = PublicationReceipt::from_verified_delta(
                     guard.ticket.expected_head(),
                     guard.ticket.request_epoch(),
                     guard.ticket.source_sha256(),
                     Some(guard.main.entry_path.clone()),
                     delta.clone(),
-                );
+                )
+                .with_child_edit(guard.child_edit.clone());
                 let ticket = guard.ticket.clone();
                 let main = guard.main.clone();
                 let branch_token = guard.branch_token.clone();
@@ -2834,6 +2883,32 @@ impl FileLayer {
         committed.journal = self.journal.take_events();
         Ok(committed)
     }
+}
+
+pub(crate) fn target_aliases_child(
+    target: &Target,
+    child: &super::continuity::AdmittedChildEdit,
+) -> bool {
+    if child.protects(&target.id, target.inode)
+        || child.protects(&target.entry_path, None)
+        || child.protects(&target.path, None)
+    {
+        return true;
+    }
+    for candidate in [&target.entry_path, &target.id, &target.path] {
+        if let Ok(canonical) = std::fs::canonicalize(candidate) {
+            if canonical == child.canonical {
+                return true;
+            }
+        }
+        if let Ok(meta) = std::fs::metadata(candidate) {
+            use std::os::unix::fs::MetadataExt;
+            if child.protects(candidate, Some((meta.dev(), meta.ino()))) {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Canonicalize an existing path, or canonicalize its parent and append the

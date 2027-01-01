@@ -1579,7 +1579,12 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
     raster_request: PreviewRasterRequest,
 ) -> Result<CachedRetainedPreviewOutcome<'pool>, CachedRetainedPreviewError> {
     let t_select = Instant::now();
-    let selected = match pool.select_at_or_before_page(session, expected_run, edited, target_page) {
+    let selected = match pool.select_at_or_before_page_allowing_child_edit(
+        session,
+        expected_run,
+        edited,
+        target_page,
+    ) {
         SelectionOutcome::Selected(selected) => selected,
         SelectionOutcome::NotSelected(failure) => {
             return Err(CachedRetainedPreviewError::Retained(
@@ -1602,13 +1607,15 @@ pub(crate) fn preview_page_from_retention_cached_with_refresh<'pool>(
         ));
     }
 
+    let is_child_edit = selected.admission.admitted_child.is_some();
     let t_instantiate = Instant::now();
     let mut owner = selected.instantiate().map_err(|error| {
         CachedRetainedPreviewError::Retained(RetainedPreviewError::Instantiate(error))
     })?;
     let instantiate = t_instantiate.elapsed();
 
-    let should_stage = !exact_target_hit
+    let should_stage = !is_child_edit
+        && !exact_target_hit
         && selected_boundary == SnapshotBoundary::EndPreamble
         && selected_captured_pages == 0
         && refresh_plan.is_some()

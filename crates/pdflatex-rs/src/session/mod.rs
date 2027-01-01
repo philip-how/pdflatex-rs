@@ -68,8 +68,8 @@ mod tests;
 pub(crate) use cli_preview::run_preview_cli;
 #[allow(unused_imports)]
 pub(crate) use continuity::{
-    ContinuityAdmission, ContinuityCommitGuard, ContinuityCommitSeal, ContinuityError,
-    ContinuityHandle, ContinuityPolicy, ContinuitySnapshot, ContinuityTicket,
+    AdmittedChildEdit, ContinuityAdmission, ContinuityCommitGuard, ContinuityCommitSeal,
+    ContinuityError, ContinuityHandle, ContinuityPolicy, ContinuitySnapshot, ContinuityTicket,
     DeferredPublicationTicket, DocumentJobKey, ExpectedLocalWorld, KnownFileState,
     MainSourceIdentity, OwnWriteDelta, PublicationOwner, PublicationOwnerState,
     PublicationReceipt, PublishedFileReceipt, RequestedSource, SourceRequestToken, WriteStrategy,
@@ -1153,11 +1153,18 @@ impl CompileAttempt {
                 "continuity ticket counters changed while preparing commit".into(),
             ));
         }
+        let child_edit = self
+            .vm
+            .host
+            .attempt_layer()
+            .and_then(FileLayer::edit_guard)
+            .and_then(|guard| guard.admitted_child.clone());
         Ok(ContinuityCommitGuard {
             ticket: bound,
             world,
             main,
             branch_token: self.branch_token.clone(),
+            child_edit,
         })
     }
 
@@ -1215,7 +1222,7 @@ impl CompileAttempt {
                 })?;
             guard
                 .world
-                .validate_current(&guard.main.canonical)
+                .validate_current_with_child(&guard.main.canonical, guard.child_edit.as_ref())
                 .map_err(|error| CommitError::ContinuityRefused {
                     role: PublishRole::Output,
                     path: guard.main.canonical.clone(),

@@ -1131,6 +1131,96 @@ pub(crate) struct OwnWriteDelta {
 
 /// Attributed publication receipt.  It becomes usable only after the owner
 /// verifies the exact delta against its current world and advances `head`.
+/// Verified single-file edit of one existing regular single-link local child
+/// file that was never observed before the selected checkpoint.  Carries both
+/// the exact pre-edit world entry state and the exact freshly verified
+/// post-edit state; never weakens full local scans, symlink/hardlink checks,
+/// or main-source identity.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AdmittedChildEdit {
+    pub(crate) root: PathBuf,
+    pub(crate) rel_path: PathBuf,
+    pub(crate) canonical: PathBuf,
+    pub(crate) before: KnownFileState,
+    pub(crate) after: KnownFileState,
+}
+
+impl AdmittedChildEdit {
+    pub(crate) fn before_inode(&self) -> Option<(u64, u64)> {
+        self.before.regular().map(|(dev, ino, ..)| (dev, ino))
+    }
+
+    pub(crate) fn after_inode(&self) -> Option<(u64, u64)> {
+        self.after.regular().map(|(dev, ino, ..)| (dev, ino))
+    }
+
+    pub(crate) fn after_regular(&self) -> Option<(u64, u64, u64, u64, i64, [u8; 32])> {
+        self.after.regular()
+    }
+
+    pub(crate) fn protects(&self, path: &Path, inode: Option<(u64, u64)>) -> bool {
+        path == self.canonical
+            || inode
+                .is_some_and(|id| Some(id) == self.before_inode() || Some(id) == self.after_inode())
+    }
+
+    /// Re-verify live canonical non-symlink identity, non-symlink ancestor
+    /// chain up to `root`, single-link regular file type, exact `(dev, ino)`,
+    /// `len`, `mtime`, and full-file `sha256` against `self.after`.
+    pub(crate) fn verify_current(&self) -> Result<(), String> {
+        let canonical = std::fs::canonicalize(&self.canonical).map_err(|error| {
+            format!(
+                "admitted child {} canonicalize failed: {error}",
+                self.canonical.display()
+            )
+        })?;
+        if canonical != self.canonical {
+            return Err(format!(
+                "admitted child {} canonical identity changed",
+                self.canonical.display()
+            ));
+        }
+        let mut parent = self.canonical.parent().ok_or_else(|| {
+            format!(
+                "admitted child {} has no parent directory",
+                self.canonical.display()
+            )
+        })?;
+        loop {
+            let meta = std::fs::symlink_metadata(parent).map_err(|error| {
+                format!(
+                    "admitted child parent {} stat failed: {error}",
+                    parent.display()
+                )
+            })?;
+            if !meta.is_dir() || meta.file_type().is_symlink() {
+                return Err(format!(
+                    "admitted child parent {} is not a non-symlink directory",
+                    parent.display()
+                ));
+            }
+            if parent == self.root {
+                break;
+            }
+            parent = parent.parent().ok_or_else(|| {
+                format!(
+                    "admitted child {} escaped root {}",
+                    self.canonical.display(),
+                    self.root.display()
+                )
+            })?;
+        }
+        let current = KnownFileState::capture_before(&self.canonical)?;
+        if current != self.after {
+            return Err(format!(
+                "admitted child {} changed after admission",
+                self.canonical.display()
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PublicationReceipt {
     pub(crate) head_before: u64,
@@ -1140,6 +1230,8 @@ pub(crate) struct PublicationReceipt {
     /// The main source is validated separately and is never treated as an own
     /// output or directory-entry delta.
     pub(crate) main_entry: Option<PathBuf>,
+    /// Verified single-child edit admitted for this continuity branch, if any.
+    pub(crate) child_edit: Option<AdmittedChildEdit>,
     pub(crate) writes: Vec<PublishedFileReceipt>,
     pub(crate) directories: Vec<DirectoryDelta>,
 }
@@ -1157,9 +1249,15 @@ impl PublicationReceipt {
             request_epoch,
             source_sha256,
             main_entry,
+            child_edit: None,
             writes: delta.writes,
             directories: delta.directories,
         }
+    }
+
+    pub(crate) fn with_child_edit(mut self, child_edit: Option<AdmittedChildEdit>) -> Self {
+        self.child_edit = child_edit;
+        self
     }
 }
 
@@ -1381,6 +1479,8 @@ pub(crate) struct ContinuityCommitGuard {
     /// Present only for an edited continuity branch.  The commit layer mints
     /// the opaque seal from this exact token on verified success.
     pub(crate) branch_token: Option<BranchToken>,
+    /// Verified single-child edit admitted for this branch, if any.
+    pub(crate) child_edit: Option<AdmittedChildEdit>,
 }
 
 impl ContinuityCommitGuard {
@@ -1694,6 +1794,17 @@ impl ExpectedLocalWorld {
     /// derived world, excluding the main source.  The scan is compared and
     /// discarded; it never becomes the next baseline.
     pub(crate) fn validate_current(&self, main: &Path) -> Result<(), ContinuityError> {
+        self.validate_current_with_child(main, None)
+    }
+
+    /// Read-only full-scan validation against this derived world, excluding
+    /// `main` and allowing at most one verified `child` whose live disk state
+    /// must match `child.after` while its world entry matches `child.before`.
+    pub(crate) fn validate_current_with_child(
+        &self,
+        main: &Path,
+        child: Option<&AdmittedChildEdit>,
+    ) -> Result<(), ContinuityError> {
         self.validate_root_identities()?;
         let current = LocalBaselineFingerprint::capture(&self.roots, self.caps);
         if !current.edit_available() {
@@ -1716,7 +1827,24 @@ impl ExpectedLocalWorld {
                 "main-independent local entry count changed".into(),
             ));
         }
+        let mut matched_child = false;
         for (expected, actual) in expected.iter().zip(actual.iter()) {
+            if let Some(admitted) = child {
+                if expected.root == admitted.root && expected.rel_path == admitted.rel_path {
+                    if actual.root != admitted.root
+                        || actual.rel_path != admitted.rel_path
+                        || !entry_matches_known(expected, &admitted.before)
+                        || !entry_matches_known(actual, &admitted.after)
+                    {
+                        return Err(ContinuityError::StaleWorld(format!(
+                            "admitted child changed: {}",
+                            expected.rel_path.display()
+                        )));
+                    }
+                    matched_child = true;
+                    continue;
+                }
+            }
             if expected.root != actual.root
                 || expected.rel_path != actual.rel_path
                 || expected.kind != actual.kind
@@ -1733,7 +1861,136 @@ impl ExpectedLocalWorld {
                 )));
             }
         }
+        if let Some(admitted) = child {
+            if !matched_child {
+                return Err(ContinuityError::StaleWorld(format!(
+                    "admitted child missing from world: {}",
+                    admitted.rel_path.display()
+                )));
+            }
+            admitted
+                .verify_current()
+                .map_err(ContinuityError::StaleWorld)?;
+        }
         Ok(())
+    }
+
+    /// Full bounded local scan looking for at most one modified existing
+    /// single-link regular local child file (excluding `main`), with zero
+    /// added, removed, renamed, directory, symlink, or hardlink changes.
+    /// Returns `Ok(None)` when every non-main local entry is unchanged.
+    pub(crate) fn detect_single_changed_regular_child(
+        &self,
+        main: &Path,
+    ) -> Result<Option<AdmittedChildEdit>, ContinuityError> {
+        self.validate_root_identities()?;
+        let current = LocalBaselineFingerprint::capture(&self.roots, self.caps);
+        if !current.edit_available() {
+            return Err(ContinuityError::StaleWorld(
+                "current local scan overflowed or is unavailable".into(),
+            ));
+        }
+        let expected: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|entry| entry.root.join(&entry.rel_path) != main)
+            .collect();
+        let actual: Vec<_> = current
+            .entries
+            .iter()
+            .filter(|entry| entry.root.join(&entry.rel_path) != main)
+            .collect();
+        if expected.len() != actual.len() {
+            return Err(ContinuityError::StaleWorld(
+                "main-independent local entry count changed".into(),
+            ));
+        }
+        let mut changed: Option<(&LocalEntry, &LocalEntry)> = None;
+        for (exp, act) in expected.iter().zip(actual.iter()) {
+            let same = exp.root == act.root
+                && exp.rel_path == act.rel_path
+                && exp.kind == act.kind
+                && exp.len == act.len
+                && exp.mtime == act.mtime
+                && exp.inode == act.inode
+                && exp.nlink == act.nlink
+                && exp.symlink == act.symlink
+                && exp.sha256 == act.sha256;
+            if same {
+                continue;
+            }
+            if changed.is_some() {
+                return Err(ContinuityError::StaleWorld(
+                    "multiple local entries changed".into(),
+                ));
+            }
+            changed = Some((exp, act));
+        }
+        let Some((exp, act)) = changed else {
+            return Ok(None);
+        };
+        if exp.root != act.root
+            || exp.rel_path != act.rel_path
+            || exp.kind != LocalKind::Regular
+            || act.kind != LocalKind::Regular
+            || exp.symlink.is_some()
+            || act.symlink.is_some()
+            || exp.nlink != Some(1)
+            || act.nlink != Some(1)
+        {
+            return Err(ContinuityError::StaleWorld(format!(
+                "local entry changed: {}",
+                exp.rel_path.display()
+            )));
+        }
+        let (
+            Some((exp_dev, exp_ino)),
+            Some(exp_mtime),
+            Some(exp_sha),
+            Some((act_dev, act_ino)),
+            Some(act_mtime),
+            Some(act_sha),
+        ) = (
+            exp.inode, exp.mtime, exp.sha256, act.inode, act.mtime, act.sha256,
+        )
+        else {
+            return Err(ContinuityError::StaleWorld(format!(
+                "local entry lacks verified facts: {}",
+                exp.rel_path.display()
+            )));
+        };
+        let canonical = exp.root.join(&exp.rel_path);
+        if canonical == main || !self.covers_publication(&canonical, &canonical) {
+            return Err(ContinuityError::StaleWorld(format!(
+                "local child outside covered non-symlink path: {}",
+                exp.rel_path.display()
+            )));
+        }
+        let candidate = AdmittedChildEdit {
+            root: exp.root.clone(),
+            rel_path: exp.rel_path.clone(),
+            canonical,
+            before: KnownFileState::Regular {
+                dev: exp_dev,
+                ino: exp_ino,
+                nlink: 1,
+                len: exp.len,
+                mtime: exp_mtime,
+                sha256: exp_sha,
+            },
+            after: KnownFileState::Regular {
+                dev: act_dev,
+                ino: act_ino,
+                nlink: 1,
+                len: act.len,
+                mtime: act_mtime,
+                sha256: act_sha,
+            },
+        };
+        candidate
+            .verify_current()
+            .map_err(ContinuityError::StaleWorld)?;
+        Ok(Some(candidate))
     }
 
     fn apply_receipt(
@@ -1859,6 +2116,55 @@ impl ExpectedLocalWorld {
             }
         }
 
+        if let Some(child) = &receipt.child_edit {
+            if written_paths.iter().any(|path| path == &child.canonical) {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} was overwritten by publication",
+                    child.canonical.display()
+                )));
+            }
+            let Some((root, rel)) = self.locate(&child.canonical) else {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} is outside the captured roots",
+                    child.canonical.display()
+                )));
+            };
+            if root != child.root || rel != child.rel_path {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} does not match its root/relative path",
+                    child.canonical.display()
+                )));
+            }
+            let Some(index) = self.entry_index(&root, &rel) else {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} has no captured entry",
+                    child.canonical.display()
+                )));
+            };
+            if !entry_matches_known(&self.entries[index], &child.before) {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} pre-edit facts do not match the captured world",
+                    child.canonical.display()
+                )));
+            }
+            let KnownFileState::Regular {
+                nlink: 1,
+                dev,
+                ino,
+                len,
+                mtime,
+                sha256,
+            } = &child.after
+            else {
+                return Err(ContinuityError::ReceiptRefused(format!(
+                    "admitted child {} post-edit state is not a single-link regular file",
+                    child.canonical.display()
+                )));
+            };
+            next.entries[index] =
+                entry_from_receipt(&root, &rel, (*dev, *ino, *len, *mtime, *sha256));
+        }
+
         self.apply_directory_deltas(receipt, &mut next)?;
         next.entries
             .sort_by(|a, b| a.root.cmp(&b.root).then(a.rel_path.cmp(&b.rel_path)));
@@ -1945,6 +2251,55 @@ impl ExpectedLocalWorld {
                 world_before.retain(|entry| &entry.name != name);
                 receipt_before.retain(|entry| &entry.name != name);
                 receipt_after.retain(|entry| &entry.name != name);
+            }
+            if let Some(child) = &receipt.child_edit {
+                if child.canonical.parent() == Some(delta.before.path.as_path()) {
+                    let Some(child_name) = child.canonical.file_name() else {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "admitted child {} has no final name",
+                            child.canonical.display()
+                        )));
+                    };
+                    let Some(existing) = world_before
+                        .iter_mut()
+                        .find(|entry| entry.name == child_name)
+                    else {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "admitted child {} missing from captured directory",
+                            child.canonical.display()
+                        )));
+                    };
+                    if !existing.matches_known(&child.before) {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "admitted child {} directory entry does not match captured world",
+                            child.canonical.display()
+                        )));
+                    }
+                    let KnownFileState::Regular {
+                        dev,
+                        ino,
+                        nlink: 1,
+                        len,
+                        mtime,
+                        ..
+                    } = &child.after
+                    else {
+                        return Err(ContinuityError::ReceiptRefused(format!(
+                            "admitted child {} post-edit state is not regular",
+                            child.canonical.display()
+                        )));
+                    };
+                    *existing = DirectoryEntryFacts {
+                        name: child_name.to_os_string(),
+                        kind: LocalKind::Regular,
+                        symlink: None,
+                        dev: *dev,
+                        ino: *ino,
+                        nlink: 1,
+                        len: *len,
+                        mtime: *mtime,
+                    };
+                }
             }
             if world_before != receipt_before {
                 return Err(ContinuityError::ReceiptRefused(format!(

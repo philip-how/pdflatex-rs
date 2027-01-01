@@ -487,6 +487,17 @@ impl SnapshotRetention {
         if !lineage.is_edited() {
             return Err(StageError::DifferentBranch);
         }
+        if branch
+            .vm()
+            .host
+            .attempt_layer()
+            .and_then(super::io::FileLayer::edit_guard)
+            .is_some_and(|guard| guard.admitted_child.is_some())
+        {
+            return Err(StageError::Unsupported(
+                "child-edit branch does not stage replacement checkpoints".into(),
+            ));
+        }
         let affinity = self.affinity.as_ref().expect("checked").clone();
         let Some(branch_run) = branch.run_token() else {
             return Err(StageError::DifferentBranch);
@@ -1028,7 +1039,7 @@ impl SnapshotRetention {
         expected_run: &RunToken,
         edited: EditedInput<'_>,
     ) -> SelectionOutcome {
-        self.select_with_page_mode(session, expected_run, edited, PageSelectionMode::Any)
+        self.select_with_page_mode(session, expected_run, edited, PageSelectionMode::Any, false)
     }
 
     /// Read-only selection restricted to retained checkpoints whose actual
@@ -1048,6 +1059,7 @@ impl SnapshotRetention {
             expected_run,
             edited,
             PageSelectionMode::StrictlyBefore(target_page),
+            false,
         )
     }
 
@@ -1074,6 +1086,26 @@ impl SnapshotRetention {
             expected_run,
             edited,
             PageSelectionMode::ExactOrBefore(target_page),
+            false,
+        )
+    }
+
+    /// Watch-scoped variant of [`SnapshotRetention::select_at_or_before_page`]
+    /// that also permits admitting one unobserved regular local child edit when
+    /// `main` is unchanged on disk.
+    pub(crate) fn select_at_or_before_page_allowing_child_edit(
+        &self,
+        session: &Session,
+        expected_run: &RunToken,
+        edited: EditedInput<'_>,
+        target_page: ShippedPageTarget,
+    ) -> SelectionOutcome {
+        self.select_with_page_mode(
+            session,
+            expected_run,
+            edited,
+            PageSelectionMode::ExactOrBefore(target_page),
+            true,
         )
     }
 
@@ -1083,6 +1115,7 @@ impl SnapshotRetention {
         expected_run: &RunToken,
         edited: EditedInput<'_>,
         page_mode: PageSelectionMode,
+        allow_child_edit: bool,
     ) -> SelectionOutcome {
         let Some(affinity) = &self.affinity else {
             return SelectionOutcome::NotSelected(SelectionFailure::new(
@@ -1321,7 +1354,14 @@ impl SnapshotRetention {
                 EditedInput::Memory(&screen)
             };
             admission_attempted = true;
-            match entry.snapshot.admit_main_suffix_edit(session, input) {
+            let admit_res = if allow_child_edit {
+                entry
+                    .snapshot
+                    .admit_main_suffix_or_unobserved_child_edit(session, input)
+            } else {
+                entry.snapshot.admit_main_suffix_edit(session, input)
+            };
+            match admit_res {
                 Ok(admission) => {
                     return SelectionOutcome::Selected(SelectedCheckpoint {
                         id: entry.id.clone(),

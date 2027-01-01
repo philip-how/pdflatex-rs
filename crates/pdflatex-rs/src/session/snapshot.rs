@@ -935,6 +935,16 @@ impl SessionSnapshot {
         edit::admit(self, session, edited)
     }
 
+    /// Watch-scoped read-only admission of either one main-source unread-suffix
+    /// edit or one unobserved regular local child edit when `main` is unchanged.
+    pub(crate) fn admit_main_suffix_or_unobserved_child_edit(
+        &self,
+        session: &Session,
+        edited: EditedInput<'_>,
+    ) -> Result<SessionEditAdmission, EditAdmissionError> {
+        edit::admit_or_unobserved_child(self, session, edited)
+    }
+
     /// Derive an independent paused branch from a previously admitted edit.
     /// Only the main source suffix and a memory source overlay are rewritten.
     pub(crate) fn instantiate_edited(

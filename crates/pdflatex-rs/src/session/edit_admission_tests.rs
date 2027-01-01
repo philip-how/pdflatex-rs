@@ -2687,3 +2687,282 @@ Second body line.\n\
 
     cleanup(&root);
 }
+
+#[test]
+fn edit_child_input_exact_bytes_and_negative_guards() {
+    use std::os::unix::fs::symlink;
+
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-child-exact-and-neg");
+    let base = root.join("base");
+    std::fs::create_dir_all(&base).unwrap();
+    let main_src = b"\\documentclass{article}\n\
+\\begin{document}\n\
+Body: \\input{child1} and \\input{child2}.\n\
+\\end{document}\n";
+    std::fs::write(base.join("main.tex"), main_src).unwrap();
+    std::fs::write(base.join("child1.tex"), b"Child one initial.\n").unwrap();
+    std::fs::write(base.join("child2.tex"), b"Child two initial.\n").unwrap();
+    let s1 = open_enabled(&base);
+    let mut p1 = start(&s1, "main.tex", "main");
+    assert!(!p1.try_run().unwrap().exit_failure);
+    p1.commit().unwrap();
+
+    // 1. Positive: strict `admit_main_suffix_edit` stays main-suffix-only (rejects
+    //    child-only edit with NoUnreadSuffix), while watch-scoped
+    //    `admit_main_suffix_or_unobserved_child_edit` admits it and matches clean
+    //    compile byte-for-byte (PDF, log, aux, and terminal output).
+    let run1 = root.join("run1");
+    copy_tree_preserving(&base, &run1);
+    let (sess1, owner1, snap1) = paused_snapshot(&run1, SnapshotBoundary::EndPreamble);
+    std::fs::write(run1.join("child1.tex"), b"Child one EXACT PARITY.\n").unwrap();
+    assert!(
+        matches!(
+            admission_err(snap1.admit_main_suffix_edit(&sess1, EditedInput::Disk)),
+            EditAdmissionError::NoUnreadSuffix
+        ),
+        "strict admit_main_suffix_edit must stay main-suffix-only"
+    );
+    let adm1 = snap1
+        .admit_main_suffix_or_unobserved_child_edit(&sess1, EditedInput::Disk)
+        .expect("unobserved child1 edit must admit on watch-scoped path");
+    assert!(adm1.admitted_child.is_some());
+    let mut der1 = snap1.instantiate_edited(adm1).expect("instantiate child1");
+    assert!(!der1.try_continue().unwrap().exit_failure);
+    let der1_art = artifacts(&mut der1);
+    let der1_term = terminal(&der1);
+    owner1.discard();
+
+    let clean1 = root.join("clean1");
+    copy_tree_preserving(&base, &clean1);
+    std::fs::write(clean1.join("child1.tex"), b"Child one EXACT PARITY.\n").unwrap();
+    let cs1 = open_enabled(&clean1);
+    let mut c1 = start(&cs1, "main.tex", "main");
+    assert!(!c1.try_run().unwrap().exit_failure);
+    assert_same_artifacts(&artifacts(&mut c1), &der1_art, "child1 exact parity");
+    assert_eq!(terminal(&c1), der1_term, "child1 terminal exact parity");
+
+    // 2. Negative: 2 children edited simultaneously -> refused.
+    let run2 = root.join("run2");
+    copy_tree_preserving(&base, &run2);
+    let (sess2, owner2, snap2) = paused_snapshot(&run2, SnapshotBoundary::EndPreamble);
+    std::fs::write(run2.join("child1.tex"), b"Child one mod.\n").unwrap();
+    std::fs::write(run2.join("child2.tex"), b"Child two mod.\n").unwrap();
+    assert!(matches!(
+        admission_err(snap2.admit_main_suffix_or_unobserved_child_edit(&sess2, EditedInput::Disk)),
+        EditAdmissionError::ReadsetChanged(ref m) if m.category == "LocalBaselineChanged"
+    ));
+
+    // 3. Negative: new file created alongside child1 edit -> refused.
+    std::fs::write(run2.join("child2.tex"), b"Child two initial.\n").unwrap();
+    std::fs::write(run2.join("extra.tex"), b"Brand new.\n").unwrap();
+    assert!(matches!(
+        admission_err(snap2.admit_main_suffix_or_unobserved_child_edit(&sess2, EditedInput::Disk)),
+        EditAdmissionError::ReadsetChanged(ref m) if m.category == "LocalBaselineChanged"
+    ));
+    std::fs::remove_file(run2.join("extra.tex")).unwrap();
+
+    // 4. Negative: child1 deleted -> refused.
+    std::fs::remove_file(run2.join("child1.tex")).unwrap();
+    assert!(matches!(
+        admission_err(snap2.admit_main_suffix_or_unobserved_child_edit(&sess2, EditedInput::Disk)),
+        EditAdmissionError::ReadsetChanged(ref m) if m.category == "LocalBaselineChanged"
+    ));
+    owner2.discard();
+
+    // 5. Negative: \IfFileExists{child1.tex} or \pdffilemoddate{child1.tex} in preamble ->
+    //    child1 was observed before EndPreamble, so editing child1 MUST be refused.
+    for (tag, pre_probe) in [
+        ("iffileexists", "\\IfFileExists{child1.tex}{}{}"),
+        ("moddate", "\\edef\\cdate{\\pdffilemoddate{child1.tex}}"),
+    ] {
+        let pbase = root.join(format!("probe-{tag}-base"));
+        std::fs::create_dir_all(&pbase).unwrap();
+        let src = format!(
+            "\\documentclass{{article}}\n{pre_probe}\n\\begin{{document}}\n\\input{{child1}}\n\\end{{document}}\n"
+        );
+        std::fs::write(pbase.join("main.tex"), src.as_bytes()).unwrap();
+        std::fs::write(pbase.join("child1.tex"), b"Probed v0.\n").unwrap();
+        let ps = open_enabled(&pbase);
+        let mut pa = start(&ps, "main.tex", "main");
+        assert!(!pa.try_run().unwrap().exit_failure);
+        pa.commit().unwrap();
+
+        let prun = root.join(format!("probe-{tag}-run"));
+        copy_tree_preserving(&pbase, &prun);
+        let (sess_p, owner_p, snap_p) = paused_snapshot(&prun, SnapshotBoundary::EndPreamble);
+        std::fs::write(prun.join("child1.tex"), b"Probed v1 changed.\n").unwrap();
+        assert!(
+            matches!(
+                admission_err(
+                    snap_p.admit_main_suffix_or_unobserved_child_edit(&sess_p, EditedInput::Disk)
+                ),
+                EditAdmissionError::ReadsetChanged(_)
+            ),
+            "{tag}: child observed before EndPreamble must be refused"
+        );
+        owner_p.discard();
+    }
+
+    // 6. Negative: accessing edited child through a symlink alias -> poisons EditGuard.
+    let sbase = root.join("sym-alias-base");
+    std::fs::create_dir_all(&sbase).unwrap();
+    std::fs::write(sbase.join("child1.tex"), b"Real child v0.\n").unwrap();
+    symlink("child1.tex", sbase.join("alias.tex")).unwrap();
+    std::fs::write(
+        sbase.join("main.tex"),
+        b"\\documentclass{article}\n\\begin{document}\n\\input{alias}\n\\end{document}\n",
+    )
+    .unwrap();
+    let ss = open_enabled(&sbase);
+    let mut sa = start(&ss, "main.tex", "main");
+    assert!(!sa.try_run().unwrap().exit_failure);
+    sa.commit().unwrap();
+
+    let srun = root.join("sym-alias-run");
+    copy_tree_preserving(&sbase, &srun);
+    if !srun.join("alias.tex").exists() {
+        symlink("child1.tex", srun.join("alias.tex")).unwrap();
+    }
+    let (sess_s, owner_s, snap_s) = paused_snapshot(&srun, SnapshotBoundary::EndPreamble);
+    std::fs::write(srun.join("child1.tex"), b"Real child v1.\n").unwrap();
+    let adm_s = snap_s
+        .admit_main_suffix_or_unobserved_child_edit(&sess_s, EditedInput::Disk)
+        .expect("admit child1 before alias lookup");
+    let mut der_s = snap_s.instantiate_edited(adm_s).expect("instantiate alias");
+    assert!(!der_s.try_continue().unwrap().exit_failure);
+    assert!(
+        matches!(der_s.commit(), Err(CommitError::EditEpochChanged { .. })),
+        "accessing admitted child through symlink alias must poison commit"
+    );
+    owner_s.discard();
+
+    cleanup(&root);
+}
+
+#[test]
+fn edit_child_output_collision_refused_before_writes_with_and_without_continuity_and_aliases() {
+    use std::os::unix::fs::symlink;
+
+    if format_path().is_none() {
+        return;
+    }
+    let root = scratch("edit-child-output-collision");
+    let cases = [
+        ("direct", "side.dat", false),
+        ("dot-slash", "./side.dat", false),
+        ("dot-dot", "sub/../side.dat", false),
+        ("symlink", "outlink.dat", true),
+    ];
+    for continuity in [ContinuityPolicy::Disabled, ContinuityPolicy::Enabled] {
+        for (tag, openout_target, make_symlink) in cases {
+            let dir = root.join(format!("{continuity:?}-{tag}"));
+            std::fs::create_dir_all(dir.join("sub")).unwrap();
+            let main_src = format!(
+                "\\documentclass{{article}}\n\
+\\newwrite\\lateoutput\n\
+\\begin{{document}}\n\
+Read: \\input{{side.dat}}\n\
+\\immediate\\openout\\lateoutput={openout_target}\n\
+\\immediate\\write\\lateoutput{{TeX output}}\n\
+\\immediate\\closeout\\lateoutput\n\
+\\end{{document}}\n"
+            );
+            std::fs::write(dir.join("main.tex"), main_src.as_bytes()).unwrap();
+            std::fs::write(dir.join("side.dat"), b"initial side\n").unwrap();
+            if make_symlink {
+                symlink("side.dat", dir.join("outlink.dat")).unwrap();
+            }
+
+            // Prime main.aux once using a plain continuity-disabled session so
+            // EndPreamble pauses cleanly (matching real multi-pass TeX).
+            {
+                let prime = open_enabled(&dir);
+                let mut base = start(&prime, "main.tex", "main");
+                assert!(!base.try_run().unwrap().exit_failure);
+                base.commit().unwrap();
+            }
+            // Continuity publication itself refuses symlink/dotdot outputs during
+            // baseline commit; test all 4 aliases under continuity-disabled and
+            // direct/dot-slash under continuity-enabled as well.
+            if continuity == ContinuityPolicy::Enabled && matches!(tag, "dot-dot" | "symlink") {
+                continue;
+            }
+
+            let mut profile = enabled_profile();
+            profile.continuity = continuity;
+            let session = Session::new(
+                &PathBuf::from(format_path().expect("format")),
+                &dir,
+                profile,
+            )
+            .expect("session");
+            let mut owner = start(&session, "main.tex", "main");
+            match owner
+                .try_run_until(SnapshotBoundary::EndPreamble)
+                .expect("pause")
+            {
+                RunUntil::Paused(_) => {}
+                RunUntil::Finished(status) => panic!("finished early: {status:?}"),
+            }
+            let snap = owner.snapshot().expect("snapshot");
+            if continuity == ContinuityPolicy::Enabled {
+                assert!(!owner.try_continue().unwrap().exit_failure);
+                owner.commit().unwrap();
+            } else {
+                assert!(session.continuity_owner().is_none());
+                owner.discard();
+            }
+            let pdf_before = std::fs::read(dir.join("main.pdf")).ok();
+            let log_before = std::fs::read(dir.join("main.log")).ok();
+
+            let edited_side = b"external edit MUST NOT be clobbered\n";
+            std::fs::write(dir.join("side.dat"), edited_side).unwrap();
+            if continuity == ContinuityPolicy::Enabled {
+                session
+                    .request_source_revision(&CompileRequest {
+                        source: SourceInput::Disk {
+                            path: "main.tex".into(),
+                        },
+                        job_name: Some("main".into()),
+                    })
+                    .expect("request revision");
+            }
+            let adm = snap
+                .admit_main_suffix_or_unobserved_child_edit(&session, EditedInput::Disk)
+                .unwrap_or_else(|err| panic!("{continuity:?}/{tag}: admit failed: {err:?}"));
+            assert!(adm.admitted_child.is_some());
+            let mut branch = snap.instantiate_edited(adm).expect("instantiate");
+            assert!(!branch.try_continue().unwrap().exit_failure);
+            match branch.commit() {
+                Err(CommitError::EditEpochChanged { first }) => {
+                    assert!(
+                        first.starts_with("AdmittedChildAliasedByOutput:"),
+                        "{continuity:?}/{tag}: expected AdmittedChildAliasedByOutput, got {first}"
+                    );
+                }
+                other => panic!(
+                    "{continuity:?}/{tag}: expected AdmittedChildAliasedByOutput refusal, got {other:?}"
+                ),
+            }
+            assert_eq!(
+                std::fs::read(dir.join("side.dat")).unwrap(),
+                edited_side,
+                "{continuity:?}/{tag}: side.dat was clobbered on refused commit!"
+            );
+            assert_eq!(
+                std::fs::read(dir.join("main.pdf")).ok(),
+                pdf_before,
+                "{continuity:?}/{tag}: main.pdf was modified on refused commit!"
+            );
+            assert_eq!(
+                std::fs::read(dir.join("main.log")).ok(),
+                log_before,
+                "{continuity:?}/{tag}: main.log was modified on refused commit!"
+            );
+        }
+    }
+    cleanup(&root);
+}

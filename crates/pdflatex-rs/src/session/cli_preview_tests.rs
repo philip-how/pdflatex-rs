@@ -3346,20 +3346,36 @@ fn multifile_main_input_return_nested_edits_generation_invalidation_and_recovery
         assert_eq!(r4.rebuild_reason, Some("dependency-changed"));
         assert_eq!(runner.pool_len(), 2, "{tag}: rebuilt pool retains [EndPreamble, p2]");
 
-        // 5. Outer child input edit (outer.tex) -> MUST rebuild and reflect new text on page 3!
+        // 5. Outer child input edit (outer.tex, never observed before EndPreamble) ->
+        //    MUST NOT reuse MainInputReturn (p2), safely reuses EndPreamble (p0) and
+        //    reflects new text on page 3!
         std::fs::write(
             doc_dir.join("outer.tex"),
             "\\input{inner}\nOuter page two v1.\n\\clearpage\nOuter page three UPDATED.\n",
         )
         .unwrap();
         let r5 = runner.render_revision().expect("outer.tex edit");
-        assert_eq!(r5.mode, PreviewMode::Rebuild, "{tag}: outer.tex edit must rebuild");
-        assert_eq!(r5.rebuild_reason, Some("dependency-changed"));
+        assert_eq!(
+            r5.mode,
+            if page_only {
+                PreviewMode::PageOnly
+            } else {
+                PreviewMode::Fast
+            },
+            "{tag}: unobserved outer.tex edit must reuse EndPreamble"
+        );
+        assert_eq!(
+            r5.checkpoint_pages,
+            Some(0),
+            "{tag}: outer.tex edit must NEVER reuse p2 MainInputReturn"
+        );
         let o5 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o5"));
         let o5_rgb = oracle_full_page_rgb(&o5.pdf_bytes, 3, 120, &root.join(format!("{tag}-o5.pdf")));
         assert_png_matches_oracle(&out_png, &o5_rgb, using_warm_worker, &format!("{tag} outer edit"));
 
-        // 6. TeX error & recovery on MainInputReturn path -> prior PNG preserved, recovery hits p2!
+        // 6. TeX error & recovery: after outer.tex changed relative to p2's observation
+        //    ledger, main.tex edit must NEVER reuse stale p2; broken TeX preserves prior
+        //    PNG/PDF before recovering cleanly!
         let png_before_err = std::fs::read(&out_png).unwrap();
         let pdf_before_err = std::fs::read(doc_dir.join("main.pdf")).unwrap();
         std::fs::write(
@@ -3376,7 +3392,16 @@ fn multifile_main_input_return_nested_edits_generation_invalidation_and_recovery
 
         std::fs::write(doc_dir.join("main.tex"), make_main("Before v1.", "Recovered v3.")).unwrap();
         let r6 = runner.render_revision().expect("recovery after error");
-        assert_eq!(r6.checkpoint_pages, Some(2), "{tag}: recovery must resume at p2 MainInputReturn");
+        if page_only {
+            // In page-only mode, outer.tex was not committed to world, so the error step
+            // attempted a guarded rebuild (dropping warm) and recovery does a clean Fresh build.
+            assert_eq!(r6.mode, PreviewMode::Fresh);
+        } else {
+            // Complete mode committed outer.tex into world; p2 observed old outer.tex so
+            // recovery safely uses EndPreamble (p0) and refreshes gen=1 with new outer.tex!
+            assert_eq!(r6.mode, PreviewMode::FastRefresh);
+            assert_eq!(r6.checkpoint_pages, Some(0));
+        }
         let o6 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o6"));
         let o6_rgb = oracle_full_page_rgb(&o6.pdf_bytes, 3, 120, &root.join(format!("{tag}-o6.pdf")));
         assert_png_matches_oracle(&out_png, &o6_rgb, using_warm_worker, &format!("{tag} recovery"));
@@ -3878,4 +3903,670 @@ fn cli_preview_parallel_png_memory_cap_boundaries_and_large_to_small_reuse() {
     let (sw, sh, sdec) = decode_rgb_png(&png_small_rgb);
     assert_eq!((sw, sh), (400, 400));
     assert_eq!(sdec, small_rgb);
+}
+
+#[test]
+fn cli_preview_unobserved_child_edit_both_modes_safety_and_invalidation() {
+    use std::os::unix::fs::symlink;
+
+    let Some(format) = require_format() else {
+        return;
+    };
+    let worker_bin = resolve_worker_binary();
+    let using_warm_worker = worker_bin.is_some();
+
+    for page_only in [false, true] {
+        let tag = if page_only { "po" } else { "complete" };
+        let root = scratch(&format!("child-edit-{tag}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(doc_dir.join("sub")).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        std::fs::write(doc_dir.join("pre_defs.tex"), "\\def\\premark{PRE0}\n").unwrap();
+        std::fs::write(doc_dir.join("sec1.tex"), "Section one initial text AAAA.\n").unwrap();
+        std::fs::write(doc_dir.join("sec2.tex"), "Section two initial text BBBB.\n").unwrap();
+        std::fs::write(
+            doc_dir.join("sub/subsec.tex"),
+            "Subdir child initial text CCCC.\n",
+        )
+        .unwrap();
+        let main_tex = "\\documentclass{article}\n\
+\\input{pre_defs}\n\
+\\begin{document}\n\
+Page one: \\premark\\ \\input{sec1}\n\
+\\clearpage\n\
+Page two: \\input{sec2}\\ \\input{sub/subsec}\n\
+\\clearpage\n\
+Page three trailing content.\n\
+\\end{document}\n";
+        std::fs::write(doc_dir.join("main.tex"), main_tex).unwrap();
+
+        // Prime stable .aux once so fresh watch captures [EndPreamble, p1, p2].
+        let prime_png = out_dir.join("prime.png");
+        let mut prime =
+            make_watch_runner(&format, &doc_dir, &prime_png, 2, 120, worker_bin.as_deref());
+        let _ = prime.render_revision().expect("prime child doc");
+        drop(prime);
+
+        let out_png = out_dir.join("p2.png");
+        let mut raw_args = vec![
+            "--watch".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            "2".to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+        ];
+        if page_only {
+            raw_args.push("--page-only".to_string());
+        }
+        if let Some(worker) = worker_bin.as_deref() {
+            raw_args.push("--worker".to_string());
+            raw_args.push(worker.display().to_string());
+        }
+        raw_args.push("main.tex".to_string());
+        let opts = match parse_preview_args(&raw_args).expect("parse child opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve child cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("child runner");
+        let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+
+        // 0. Fresh render builds [EndPreamble, p1, p2].
+        let r0 = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: fresh failed: {other:?}"),
+        };
+        assert_eq!(r0.mode, PreviewMode::Fresh);
+        assert_eq!(runner.pool_len(), 3);
+        let pdf_fresh = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        let log_fresh = std::fs::read(doc_dir.join("main.log")).unwrap();
+        let aux_fresh = std::fs::read(doc_dir.join("main.aux")).unwrap();
+        let png_fresh = std::fs::read(&out_png).unwrap();
+
+        // 1. Visible edit to sec2.tex (only read on page 2 -> never observed before p1!):
+        //    MUST reuse p1 checkpoint, match clean oracle pixels & durable PDF/log/aux,
+        //    and perform ZERO durable writes in --page-only mode!
+        std::fs::write(doc_dir.join("sec2.tex"), "Section two VISIBLE EDIT 1111.\n").unwrap();
+        assert!(
+            watch.has_pending_change(),
+            "{tag}: watch must see sec2 edit"
+        );
+        let r1 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: sec2 edit 1 failed: {other:?}"),
+        };
+        assert_eq!(
+            r1.mode,
+            if page_only {
+                PreviewMode::PageOnly
+            } else {
+                PreviewMode::Fast
+            },
+            "{tag}: sec2 edit 1 must use fast path"
+        );
+        assert_eq!(r1.checkpoint_pages, Some(1), "{tag}: sec2 must reuse p1");
+        let o1 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o1"));
+        let o1_rgb =
+            oracle_full_page_rgb(&o1.pdf_bytes, 2, 120, &root.join(format!("{tag}-o1.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o1_rgb,
+            using_warm_worker,
+            &format!("{tag} sec2 v1"),
+        );
+        assert_ne!(std::fs::read(&out_png).unwrap(), png_fresh);
+        if page_only {
+            assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+            assert_eq!(std::fs::read(doc_dir.join("main.log")).unwrap(), log_fresh);
+            assert_eq!(std::fs::read(doc_dir.join("main.aux")).unwrap(), aux_fresh);
+        } else {
+            assert_ne!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+            assert_eq!(
+                std::fs::read(doc_dir.join("main.aux")).unwrap(),
+                o1.published["main.aux"]
+            );
+        }
+
+        // 2. Same-stat edit on sec2.tex (identical byte length + preserved mtime, new bytes):
+        //    MUST be detected, admitted from p1, and visibly update pixels & durable PDF!
+        let png_v1 = std::fs::read(&out_png).unwrap();
+        let orig_mtime = std::fs::metadata(doc_dir.join("sec2.tex"))
+            .unwrap()
+            .modified()
+            .unwrap();
+        std::fs::write(doc_dir.join("sec2.tex"), "Section two VISIBLE EDIT 2222.\n").unwrap();
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(doc_dir.join("sec2.tex"))
+            .unwrap()
+            .set_times(std::fs::FileTimes::new().set_modified(orig_mtime))
+            .unwrap();
+        assert!(
+            watch.has_pending_change(),
+            "{tag}: same-stat sec2 edit must be detected by watch"
+        );
+        let r2 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: same-stat sec2 edit failed: {other:?}"),
+        };
+        assert_eq!(
+            r2.mode,
+            if page_only {
+                PreviewMode::PageOnly
+            } else {
+                PreviewMode::Fast
+            }
+        );
+        assert_eq!(r2.checkpoint_pages, Some(1));
+        assert_ne!(std::fs::read(&out_png).unwrap(), png_v1);
+        let o2 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o2"));
+        let o2_rgb =
+            oracle_full_page_rgb(&o2.pdf_bytes, 2, 120, &root.join(format!("{tag}-o2.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o2_rgb,
+            using_warm_worker,
+            &format!("{tag} same-stat"),
+        );
+        if page_only {
+            assert_eq!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+        } else {
+            assert_ne!(std::fs::read(doc_dir.join("main.pdf")).unwrap(), pdf_fresh);
+            assert_eq!(
+                std::fs::read(doc_dir.join("main.aux")).unwrap(),
+                o2.published["main.aux"]
+            );
+        }
+
+        // 3. Atomic rename replacement of sec2.tex in cwd -> still fast & exact!
+        let tmp_sec2 = doc_dir.join(".sec2.tmp");
+        std::fs::write(&tmp_sec2, "Section two ATOMIC RENAME 3333.\n").unwrap();
+        std::fs::rename(&tmp_sec2, doc_dir.join("sec2.tex")).unwrap();
+        let r3 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: atomic rename sec2 failed: {other:?}"),
+        };
+        assert_eq!(
+            r3.mode,
+            if page_only {
+                PreviewMode::PageOnly
+            } else {
+                PreviewMode::Fast
+            }
+        );
+        assert_eq!(r3.checkpoint_pages, Some(1));
+        let o3 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o3"));
+        let o3_rgb =
+            oracle_full_page_rgb(&o3.pdf_bytes, 2, 120, &root.join(format!("{tag}-o3.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o3_rgb,
+            using_warm_worker,
+            &format!("{tag} atomic"),
+        );
+
+        // 4. Edit sec1.tex (read on page 1 -> observed BEFORE p1, unobserved before EndPreamble):
+        //    In complete mode (world has sec2=3333), MUST reject p1 and reuse EndPreamble (p0)!
+        //    In page-only mode (world still has sec2=BBBB), 2 children differ -> MUST rebuild!
+        std::fs::write(doc_dir.join("sec1.tex"), "Section one edited 4444.\n").unwrap();
+        let r4 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: sec1 edit failed: {other:?}"),
+        };
+        if page_only {
+            assert_eq!(r4.mode, PreviewMode::Rebuild);
+            assert_eq!(r4.rebuild_reason, Some("dependency-changed"));
+        } else {
+            assert_eq!(r4.mode, PreviewMode::Fast);
+            assert_eq!(
+                r4.checkpoint_pages,
+                Some(0),
+                "sec1 observed before p1 -> must use EndPreamble"
+            );
+        }
+
+        // 5. Edit sub/subsec.tex in-place -> reuses p1 in complete mode (and in page-only
+        //    mode right after step 4's fresh rebuild)!
+        std::fs::write(
+            doc_dir.join("sub/subsec.tex"),
+            "Subdir child in-place edit 5555.\n",
+        )
+        .unwrap();
+        let r5 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: sub/subsec edit failed: {other:?}"),
+        };
+        assert_eq!(
+            r5.mode,
+            if page_only {
+                PreviewMode::PageOnly
+            } else {
+                PreviewMode::Fast
+            }
+        );
+        assert_eq!(
+            r5.checkpoint_pages,
+            if page_only { Some(1) } else { Some(0) },
+            "{tag}: complete mode must NOT reuse stale p1 (which observed old sec1.tex)"
+        );
+        let o5 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o5"));
+        let o5_rgb =
+            oracle_full_page_rgb(&o5.pdf_bytes, 2, 120, &root.join(format!("{tag}-o5.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o5_rgb,
+            using_warm_worker,
+            &format!("{tag} subdir"),
+        );
+
+        // 5b. Follow-up edit to main.tex after child edits:
+        //     In complete mode (world has all committed child edits), hits EndPreamble fast-refresh
+        //     and promotes gen=1 with updated child observations!
+        if !page_only {
+            let main_v2 = main_tex.replace("Page two:", "Page two MAIN-V2:");
+            std::fs::write(doc_dir.join("main.tex"), &main_v2).unwrap();
+            let r5b = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag}: main.tex follow-up after child edits failed: {other:?}"),
+            };
+            assert_eq!(r5b.mode, PreviewMode::FastRefresh);
+            assert_eq!(r5b.checkpoint_pages, Some(0));
+            assert_eq!(r5b.pool_generation, Some(1));
+            let o5b = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o5b"));
+            let o5b_rgb =
+                oracle_full_page_rgb(&o5b.pdf_bytes, 2, 120, &root.join(format!("{tag}-o5b.pdf")));
+            assert_png_matches_oracle(
+                &out_png,
+                &o5b_rgb,
+                using_warm_worker,
+                &format!("{tag} main after child"),
+            );
+        }
+
+        // 6. TeX syntax error in sec2.tex -> prior PNG (and durable PDF in complete mode)
+        //    preserved byte-for-byte, and fixing sec2.tex recovers cleanly!
+        let png_before_err = std::fs::read(&out_png).unwrap();
+        let pdf_before_err = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+        std::fs::write(doc_dir.join("sec2.tex"), "Broken \\undefinedchildmacro\n").unwrap();
+        match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Error {
+                error: PreviewRunError::TexError(_),
+                ..
+            } => {}
+            other => panic!("{tag}: expected TexError on broken sec2, got {other:?}"),
+        }
+        assert_eq!(std::fs::read(&out_png).unwrap(), png_before_err);
+        assert_eq!(
+            std::fs::read(doc_dir.join("main.pdf")).unwrap(),
+            pdf_before_err
+        );
+        std::fs::write(doc_dir.join("sec2.tex"), "Section two RECOVERED 6666.\n").unwrap();
+        let _ = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: recovery failed: {other:?}"),
+        };
+        let o6 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o6"));
+        let o6_rgb =
+            oracle_full_page_rgb(&o6.pdf_bytes, 2, 120, &root.join(format!("{tag}-o6.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o6_rgb,
+            using_warm_worker,
+            &format!("{tag} recover"),
+        );
+
+        // 7. Concurrent save to sec2.tex mid-render (before tail commit / before page-only rename) ->
+        //    refuses stale publish, preserves prior PNG, and next watch step publishes latest bytes!
+        let png_before_race = std::fs::read(&out_png).unwrap();
+        let sec2_race_path = doc_dir.join("sec2.tex");
+        std::fs::write(&sec2_race_path, "Section two RACE-A 7777.\n").unwrap();
+        let race_target = sec2_race_path.clone();
+        let race_hook = Box::new(move || {
+            std::fs::write(&race_target, "Section two RACE-B 8888.\n").unwrap();
+        });
+        if page_only {
+            runner.set_on_before_page_only_rename(Some(race_hook));
+        } else {
+            runner.set_on_after_raster_before_tail(Some(race_hook));
+        }
+        match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Error {
+                superseded_by_concurrent_edit: true,
+                ..
+            } => {}
+            other => panic!("{tag}: expected superseded concurrent race error, got {other:?}"),
+        }
+        assert_eq!(
+            std::fs::read(&out_png).unwrap(),
+            png_before_race,
+            "{tag}: prior PNG must be preserved on concurrent child save"
+        );
+        assert!(
+            watch.has_pending_change(),
+            "{tag}: concurrent child save must stay pending"
+        );
+        let _ = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: post-race rerender failed: {other:?}"),
+        };
+        let o7 = run_clean_oracle(&format, &doc_dir, &root, &format!("{tag}-o7"));
+        let o7_rgb =
+            oracle_full_page_rgb(&o7.pdf_bytes, 2, 120, &root.join(format!("{tag}-o7.pdf")));
+        assert_png_matches_oracle(
+            &out_png,
+            &o7_rgb,
+            using_warm_worker,
+            &format!("{tag} post-race"),
+        );
+
+        // 8. Preamble-observed child (pre_defs.tex) MUST fail closed to rebuild:dependency-changed!
+        std::fs::write(doc_dir.join("pre_defs.tex"), "\\def\\premark{PRE1}\n").unwrap();
+        let r8 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: pre_defs rebuild failed: {other:?}"),
+        };
+        assert_eq!(r8.mode, PreviewMode::Rebuild);
+        assert_eq!(r8.rebuild_reason, Some("dependency-changed"));
+
+        // 9. Hardlink added to sec2.tex (nlink == 2) MUST fail closed to rebuild:dependency-changed!
+        std::fs::hard_link(doc_dir.join("sec2.tex"), doc_dir.join("sec2_hl.tex")).unwrap();
+        std::fs::write(doc_dir.join("sec2.tex"), "Section two HARDLINKED 9999.\n").unwrap();
+        let r9 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: hardlink rebuild failed: {other:?}"),
+        };
+        assert_eq!(r9.mode, PreviewMode::Rebuild);
+        assert_eq!(r9.rebuild_reason, Some("dependency-changed"));
+        std::fs::remove_file(doc_dir.join("sec2_hl.tex")).unwrap();
+
+        // 10. Symlinked child MUST fail closed cleanly!
+        std::fs::write(doc_dir.join("sec2_real.tex"), "Symlink target text.\n").unwrap();
+        std::fs::remove_file(doc_dir.join("sec2.tex")).unwrap();
+        symlink("sec2_real.tex", doc_dir.join("sec2.tex")).unwrap();
+        let r10 = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: symlink rebuild failed: {other:?}"),
+        };
+        assert_eq!(r10.mode, PreviewMode::Rebuild);
+
+        runner.shutdown().expect("shutdown child runner");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}
+
+#[test]
+fn cli_preview_child_probed_before_checkpoint_must_refuse_and_rebuild() {
+    let Some(format) = require_format() else {
+        return;
+    };
+    let root = scratch("child-probed-before-checkpoint");
+    let doc_dir = root.join("doc");
+    let out_dir = root.join("out");
+    std::fs::create_dir_all(&doc_dir).unwrap();
+    std::fs::create_dir_all(&out_dir).unwrap();
+
+    // Probe child.tex metadata (\pdffilesize) in the preamble BEFORE EndPreamble,
+    // and only \input{child} in the body. Editing child.tex MUST rebuild!
+    std::fs::write(doc_dir.join("child.tex"), "Child text v0.\n").unwrap();
+    let main_tex = "\\documentclass{article}\n\
+\\edef\\childsize{\\pdffilesize{child.tex}}\n\
+\\begin{document}\n\
+Size=\\childsize. \\input{child}\n\
+\\end{document}\n";
+    std::fs::write(doc_dir.join("main.tex"), main_tex).unwrap();
+
+    let out_png = out_dir.join("p1.png");
+    let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 1, 120, None);
+    let _ = runner.render_revision().expect("prime");
+    if runner.needs_watch_pool_prime() {
+        let _ = runner.run_watch_pool_prime().expect("pool prime");
+    }
+
+    std::fs::write(doc_dir.join("child.tex"), "Child text v1 longer.\n").unwrap();
+    let r = runner.render_revision().expect("probed child edit");
+    assert_eq!(r.mode, PreviewMode::Rebuild);
+    assert_eq!(r.rebuild_reason, Some("dependency-changed"));
+    let oracle = run_clean_oracle(&format, &doc_dir, &root, "o-probed");
+    let oracle_rgb = oracle_full_page_rgb(&oracle.pdf_bytes, 1, 120, &root.join("o-probed.pdf"));
+    assert_png_matches_oracle(&out_png, &oracle_rgb, false, "probed child");
+    runner.shutdown().expect("shutdown");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn cli_preview_child_output_collision_rebuilds_once_matches_oracle_no_spin_both_modes() {
+    let Some(format) = require_format() else {
+        return;
+    };
+
+    // 1. Complete mode across direct path and `./` alias:
+    //    document probes \pdffilesize{side.dat} on page 2 and writes side.dat
+    //    on page 3. External edits on rev 2 & rev 3 must rebuild ONCE cleanly
+    //    (nonadmissible), publish exact oracle pixels, leave zero pending spin,
+    //    and allow subsequent main.tex and other-child edits on the warm path.
+    for (tag, openout_target) in [("direct", "side.dat"), ("dotslash", "./side.dat")] {
+        let root = scratch(&format!("child-collision-complete-{tag}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        std::fs::write(doc_dir.join("other.tex"), "Other child initial.\n").unwrap();
+        std::fs::write(doc_dir.join("side.dat"), "initial side\n").unwrap();
+        let main_tex = format!(
+            "\\documentclass{{article}}\n\
+\\newwrite\\lateoutput\n\
+\\begin{{document}}\n\
+Page one stable.\n\
+\\newpage\n\
+Page two size=\\pdffilesize{{side.dat}} other=\\input{{other}}\n\
+\\newpage\n\
+Page three writes side.dat.\n\
+\\immediate\\openout\\lateoutput={openout_target}\n\
+\\immediate\\write\\lateoutput{{TeX output}}\n\
+\\immediate\\closeout\\lateoutput\n\
+\\end{{document}}\n"
+        );
+        std::fs::write(doc_dir.join("main.tex"), &main_tex).unwrap();
+
+        let out_png = out_dir.join("p2.png");
+        let mut runner = make_watch_runner(&format, &doc_dir, &out_png, 2, 120, None);
+        let mut watch = WatchLoopState::new(doc_dir.join("main.tex"));
+        let r1 = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: initial failed: {other:?}"),
+        };
+        assert_eq!(r1.mode, PreviewMode::Fresh);
+        assert!(!watch.has_pending_change(), "{tag}: rev1 must not spin");
+        assert_eq!(
+            std::fs::read_to_string(doc_dir.join("side.dat")).unwrap(),
+            "TeX output\n"
+        );
+
+        for (step, payload) in [
+            ("rev2", "0123456789012345678901234567890123456789\n"),
+            (
+                "rev3",
+                "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz012345678901234567890123456789\n",
+            ),
+        ] {
+            std::fs::write(doc_dir.join("side.dat"), payload).unwrap();
+            let oracle_dir = root.join(format!("oracle-src-{step}"));
+            std::fs::create_dir_all(&oracle_dir).unwrap();
+            std::fs::write(oracle_dir.join("main.tex"), &main_tex).unwrap();
+            std::fs::write(oracle_dir.join("other.tex"), "Other child initial.\n").unwrap();
+            std::fs::write(oracle_dir.join("side.dat"), payload).unwrap();
+            let oracle = run_clean_oracle(&format, &oracle_dir, &root, &format!("o-{step}"));
+            let oracle_rgb = oracle_full_page_rgb(
+                &oracle.pdf_bytes,
+                2,
+                120,
+                &root.join(format!("o-{step}.pdf")),
+            );
+
+            assert!(
+                watch.has_pending_change(),
+                "{tag}/{step}: edit must be pending"
+            );
+            let rep = match watch.run_next_step(&mut runner) {
+                WatchStepOutcome::Ok(rep) => rep,
+                other => panic!("{tag}/{step}: expected clean rebuild Ok, got {other:?}"),
+            };
+            assert_eq!(rep.mode, PreviewMode::Rebuild, "{tag}/{step}");
+            assert_eq!(
+                rep.rebuild_reason,
+                Some("nonadmissible"),
+                "{tag}/{step}: expected nonadmissible fallback"
+            );
+            assert_png_matches_oracle(&out_png, &oracle_rgb, false, &format!("{tag}/{step}"));
+            assert_eq!(
+                std::fs::read_to_string(doc_dir.join("side.dat")).unwrap(),
+                "TeX output\n",
+                "{tag}/{step}: fresh rebuild must write TeX output"
+            );
+            assert!(!watch.has_pending_change(), "{tag}/{step}: must not spin");
+        }
+
+        // Subsequent edit to a DIFFERENT unobserved child (other.tex) hits Fast!
+        std::fs::write(doc_dir.join("other.tex"), "Other child WARM-FAST.\n").unwrap();
+        let r_other = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: other.tex edit failed: {other:?}"),
+        };
+        assert_eq!(
+            r_other.mode,
+            PreviewMode::Fast,
+            "{tag}: other.tex warm fast"
+        );
+        assert_eq!(r_other.checkpoint_pages, Some(1), "{tag}: other.tex p1");
+        assert!(!watch.has_pending_change(), "{tag}: other.tex no spin");
+
+        // Subsequent edit to main.tex on page 2 hits FastRefresh!
+        let main_v2 = main_tex.replace("Page two size=", "Page two MAIN-V2 size=");
+        std::fs::write(doc_dir.join("main.tex"), &main_v2).unwrap();
+        let r_main = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("{tag}: main.tex edit failed: {other:?}"),
+        };
+        assert!(
+            matches!(r_main.mode, PreviewMode::Fast | PreviewMode::FastRefresh),
+            "{tag}: main.tex warm fast, got {:?}",
+            r_main.mode
+        );
+        assert!(!watch.has_pending_change(), "{tag}: main.tex no spin");
+
+        runner
+            .shutdown()
+            .expect("shutdown complete collision runner");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // 2. `--page-only` mode on page 2 (zero durable writes, exact updated pixels)
+    //    AND on page 3 (where \openout=side.dat runs on page 3 -> poisons
+    //    AdmittedChildAliasedByOutput -> clean single Rebuild, exact pixels, no spin).
+    for page in [2i32, 3i32] {
+        let root = scratch(&format!("child-collision-page-only-p{page}"));
+        let doc_dir = root.join("doc");
+        let out_dir = root.join("out");
+        std::fs::create_dir_all(&doc_dir).unwrap();
+        std::fs::create_dir_all(&out_dir).unwrap();
+
+        std::fs::write(doc_dir.join("side.dat"), "initial side\n").unwrap();
+        let main_tex = "\\documentclass{article}\n\
+\\newwrite\\lateoutput\n\
+\\begin{document}\n\
+Page one stable.\n\
+\\newpage\n\
+Page two size=\\pdffilesize{side.dat}.\n\
+\\newpage\n\
+Page three writes side.dat after size=\\pdffilesize{side.dat}.\n\
+\\immediate\\openout\\lateoutput=side.dat\n\
+\\immediate\\write\\lateoutput{TeX output}\n\
+\\immediate\\closeout\\lateoutput\n\
+\\end{document}\n";
+        std::fs::write(doc_dir.join("main.tex"), main_tex).unwrap();
+
+        let out_png = out_dir.join(format!("p{page}.png"));
+        let raw_args = vec![
+            "--watch".to_string(),
+            "--fmt".to_string(),
+            format.display().to_string(),
+            "--page".to_string(),
+            page.to_string(),
+            "--dpi".to_string(),
+            "120".to_string(),
+            "--output".to_string(),
+            out_png.display().to_string(),
+            "--page-only".to_string(),
+            "main.tex".to_string(),
+        ];
+        let opts = match parse_preview_args(&raw_args).expect("parse po collision opts") {
+            ParsedCliAction::Run(opts) => opts,
+            ParsedCliAction::Help => panic!("unexpected help"),
+        };
+        let cfg = PreviewConfig::resolve(opts, &doc_dir).expect("resolve po collision cfg");
+        let mut runner = PreviewRunner::new(cfg).expect("po collision runner");
+        let mut watch = WatchLoopState::new(runner.main_entry_path().to_path_buf());
+        let _ = match watch.run_initial(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("p{page} page-only initial failed: {other:?}"),
+        };
+        assert!(!watch.has_pending_change());
+        let pdf_after_init = std::fs::read(doc_dir.join("main.pdf")).unwrap();
+
+        let payload = "0123456789012345678901234567890123456789\n";
+        std::fs::write(doc_dir.join("side.dat"), payload).unwrap();
+        let oracle_dir = root.join("oracle-src");
+        std::fs::create_dir_all(&oracle_dir).unwrap();
+        std::fs::write(oracle_dir.join("main.tex"), main_tex).unwrap();
+        std::fs::write(oracle_dir.join("side.dat"), payload).unwrap();
+        let oracle = run_clean_oracle(&format, &oracle_dir, &root, "o-po");
+        let oracle_rgb = oracle_full_page_rgb(
+            &oracle.pdf_bytes,
+            page as usize,
+            120,
+            &root.join("o-po.pdf"),
+        );
+
+        let rep = match watch.run_next_step(&mut runner) {
+            WatchStepOutcome::Ok(rep) => rep,
+            other => panic!("p{page} page-only rev2 failed: {other:?}"),
+        };
+        assert_png_matches_oracle(&out_png, &oracle_rgb, false, &format!("page-only p{page}"));
+        assert!(
+            !watch.has_pending_change(),
+            "p{page} page-only must not spin"
+        );
+        if page == 2 {
+            assert_eq!(rep.mode, PreviewMode::PageOnly);
+            assert_eq!(
+                std::fs::read_to_string(doc_dir.join("side.dat")).unwrap(),
+                payload,
+                "p2 page-only must perform zero durable writes"
+            );
+            assert_eq!(
+                std::fs::read(doc_dir.join("main.pdf")).unwrap(),
+                pdf_after_init,
+                "p2 page-only must not touch main.pdf"
+            );
+        } else {
+            assert_eq!(rep.mode, PreviewMode::Rebuild);
+            assert_eq!(rep.rebuild_reason, Some("nonadmissible"));
+            assert_eq!(
+                std::fs::read_to_string(doc_dir.join("side.dat")).unwrap(),
+                "TeX output\n"
+            );
+        }
+
+        runner
+            .shutdown()
+            .expect("shutdown page-only collision runner");
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
