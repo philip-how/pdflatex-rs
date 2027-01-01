@@ -122,8 +122,8 @@ pub fn divide_scaled(s: i32, m: i32, dd: u32) -> (i32, i32) {
 pub fn round_xn_over_d(x: i32, n: i32, d: i32) -> i32 {
     assert!(d > 0, "round_xn_over_d by non-positive denominator");
     let negative = x < 0;
-    let u = (x as i128).abs() * n as i128;
-    let d = d as i128;
+    let u = (x as i64).abs() * n as i64;
+    let d = d as i64;
     let mut q = u / d;
     let r = u % d;
     if 2 * r >= d {
@@ -994,6 +994,60 @@ mod tests {
             b.end_text();
             let text = String::from_utf8(b.into_bytes()).unwrap();
             assert_eq!(text.matches(" Td").count(), 2, "digits={digits}: {text}");
+        }
+    }
+
+    #[test]
+    fn round_xn_over_d_i64_matches_i128_reference_across_extremes() {
+        fn ref_i128(x: i32, n: i32, d: i32) -> i32 {
+            let negative = x < 0;
+            let u = (x as i128).abs() * n as i128;
+            let d = d as i128;
+            let mut q = u / d;
+            let r = u % d;
+            if 2 * r >= d {
+                q += 1;
+            }
+            let value = i32::try_from(q).unwrap_or(i32::MAX);
+            if negative { -value } else { value }
+        }
+
+        let xs = [
+            0,
+            1,
+            -1,
+            499,
+            500,
+            501,
+            -499,
+            -500,
+            -501,
+            655_360,
+            -655_360,
+            i32::MAX,
+            i32::MIN + 1,
+            i32::MIN,
+        ];
+        let ns = [0, 1, 2, 500, 1000, 65536, i32::MAX];
+        let ds = [1, 2, 3, 7, 1000, 65536, i32::MAX];
+        for &x in &xs {
+            for &n in &ns {
+                for &d in &ds {
+                    assert_eq!(
+                        round_xn_over_d(x, n, d),
+                        ref_i128(x, n, d),
+                        "x={x}, n={n}, d={d}"
+                    );
+                }
+            }
+        }
+        // Negative `n` when result fits in `i32` without `-i32::MIN` negation overflow.
+        for &x in &[-655_360, -1, 0, 1, 655_360] {
+            for &n in &[-1000, -500, -1] {
+                for &d in &[1, 3, 1000] {
+                    assert_eq!(round_xn_over_d(x, n, d), ref_i128(x, n, d));
+                }
+            }
         }
     }
 }

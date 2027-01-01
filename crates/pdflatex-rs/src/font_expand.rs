@@ -344,7 +344,7 @@ impl FontExpandStore {
 pub(crate) struct FontSubstitution {
     ratio: i32,
     generation: u64,
-    glyphs: [Option<(FontId, u8, FontId)>; 64],
+    glyphs: [Option<(FontId, u8, FontId)>; 128],
 }
 
 impl FontSubstitution {
@@ -352,7 +352,7 @@ impl FontSubstitution {
         Self {
             ratio,
             generation,
-            glyphs: [None; 64],
+            glyphs: [None; 128],
         }
     }
 
@@ -362,7 +362,7 @@ impl FontSubstitution {
             self.glyphs.fill(None);
             self.generation = generation;
         }
-        let slot = &mut self.glyphs[character as usize % 64];
+        let slot = &mut self.glyphs[character as usize & 127];
         if let Some((cached_font, cached_character, variant)) = *slot {
             if cached_font == font && cached_character == character {
                 return variant;
@@ -830,19 +830,34 @@ impl Vm {
         if info.stretch.is_none() && info.shrink.is_none() {
             return (0, 0);
         }
+        self.char_expansion_with_limits(font, info.stretch, info.shrink, character, width)
+    }
+
+    #[inline]
+    pub(crate) fn char_expansion_with_limits(
+        &self,
+        font: FontId,
+        stretch_font: Option<FontId>,
+        shrink_font: Option<FontId>,
+        character: u8,
+        width: i32,
+    ) -> (i32, i32) {
         let ef = self.font_codes.ef(font, character) as i32;
         if ef <= 0 {
             return (0, 0);
         }
-        let stretch = info
-            .stretch
-            .map_or(0, |k| self.font(k).char_width(character) - width);
-        let shrink = info
-            .shrink
-            .map_or(0, |k| width - self.font(k).char_width(character));
+        let stretch = stretch_font
+            .map_or(0, |k| self.font(k).char_width(character) - width)
+            .max(0);
+        let shrink = shrink_font
+            .map_or(0, |k| width - self.font(k).char_width(character))
+            .max(0);
+        if ef == 1000 {
+            return (stretch, shrink);
+        }
         (
-            round_xn_over_d(stretch.max(0), ef, 1000),
-            round_xn_over_d(shrink.max(0), ef, 1000),
+            round_xn_over_d(stretch, ef, 1000),
+            round_xn_over_d(shrink, ef, 1000),
         )
     }
 
@@ -958,8 +973,9 @@ impl Vm {
             pre_break,
             post_break,
             ..
-        }) = self.nodes.get(node).cloned()
+        }) = self.nodes.get(node)
         {
+            let (pre_break, post_break) = (*pre_break, *post_break);
             for branch in [pre_break, post_break] {
                 let mut r = branch;
                 while let Some(id) = r {

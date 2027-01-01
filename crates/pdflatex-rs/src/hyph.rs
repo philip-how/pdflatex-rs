@@ -194,17 +194,6 @@ impl PackedTrie {
             max: reader.deserialize()?,
         })
     }
-
-    #[inline]
-    fn cell(&self, z: usize) -> (u8, u16, u32) {
-        if z >= self.link.len() {
-            // An impossible character stops the match without reading a
-            // stale cell.  Valid layouts never reach this case.
-            (255, 0, 0)
-        } else {
-            (self.ch[z], self.op[z], self.link[z])
-        }
-    }
 }
 
 /// `hyf_distance`, `hyf_num`, `hyf_next` and `op_start` (§928).
@@ -800,17 +789,36 @@ impl HyphState {
     /// Returns `hyf[0..=word.len()]`; an odd `hyf[j]` means a discretionary
     /// hyphen between `word[j-1]` and `word[j]` (1-based, as in TeX).
     pub fn hyphenate(&self, word: &[u8], lang: u8, l_hyf: u8, r_hyf: u8) -> Vec<u8> {
+        let mut hyf = vec![0u8; word.len() + 1];
+        self.hyphenate_into(word, lang, l_hyf, r_hyf, &mut hyf);
+        hyf
+    }
+
+    pub(crate) fn hyphenate_into(
+        &self,
+        word: &[u8],
+        lang: u8,
+        l_hyf: u8,
+        r_hyf: u8,
+        hyf: &mut [u8],
+    ) {
         let hn = word.len();
-        let mut hyf = vec![0u8; hn + 1];
+        let hyf = &mut hyf[..=hn];
+        hyf.fill(0);
 
         // §923: the exception table is consulted first, with the language
         // byte appended to the word.
-        let mut key = Vec::with_capacity(hn + 1);
-        key.extend_from_slice(word);
-        key.push(lang);
-        let found = if key.is_empty() {
+        let found = if self.exceptions.words.is_empty() {
             None
+        } else if hn < 65 {
+            let mut key = [0u8; 65];
+            key[..hn].copy_from_slice(word);
+            key[hn] = lang;
+            self.exceptions.lookup(&key[..=hn])
         } else {
+            let mut key = Vec::with_capacity(hn + 1);
+            key.extend_from_slice(word);
+            key.push(lang);
             self.exceptions.lookup(&key)
         };
         if let Some(list) = found {
@@ -822,28 +830,45 @@ impl HyphState {
         } else {
             // §925: no patterns for this language.
             let root = lang as usize + 1;
-            if root < self.packed.ch.len() && self.packed.ch[root] == lang {
-                let mut hc = vec![0u16; hn + 3];
+            let ch = self.packed.ch.as_slice();
+            let op = self.packed.op.as_slice();
+            let link = self.packed.link.as_slice();
+            let trie_len = link.len().min(ch.len()).min(op.len());
+            if root < trie_len && ch[root] == lang {
+                let mut stack_hc = [0u16; 67];
+                let mut vec_hc;
+                let hc: &mut [u16] = if hn <= 64 {
+                    &mut stack_hc[..hn + 3]
+                } else {
+                    vec_hc = vec![0u16; hn + 3];
+                    &mut vec_hc
+                };
+                hc[0] = 0;
                 for (i, &b) in word.iter().enumerate() {
                     hc[i + 1] = b as u16;
                 }
                 hc[hn + 1] = 0;
                 hc[hn + 2] = 256;
+                let root_link = link[root] as usize;
                 let r = r_hyf as usize;
                 let mut j = 0usize;
                 while j + r <= hn + 1 {
-                    let mut z = self.packed.link[root] as usize + hc[j] as usize;
+                    let mut z = root_link + hc[j] as usize;
                     let mut l = j;
                     loop {
-                        let (ch, op, link) = self.packed.cell(z);
-                        if ch as u16 != hc[l] {
+                        let (c, o, next_link) = if z < trie_len {
+                            (ch[z], op[z], link[z])
+                        } else {
+                            (255, 0, 0)
+                        };
+                        if c as u16 != hc[l] {
                             break;
                         }
-                        if op != 0 {
-                            self.apply_op(op, l, lang, &mut hyf);
+                        if o != 0 {
+                            self.apply_op(o, l, lang, hyf);
                         }
                         l += 1;
-                        z = link as usize + hc[l] as usize;
+                        z = next_link as usize + hc[l] as usize;
                     }
                     j += 1;
                 }
@@ -859,7 +884,6 @@ impl HyphState {
                 hyf[hn - j] = 0;
             }
         }
-        hyf
     }
 
     /// Convenience for callers that want the positions, not the raw table.
@@ -1665,5 +1689,34 @@ mod tests {
             total += 1;
         }
         assert_eq!(total, 200);
+    }
+
+    #[test]
+    fn hyphenate_into_handles_stack_and_long_words_and_exceptions() {
+        use crate::cmd::BATCH_MODE;
+        use crate::eqtb::{LANGUAGE_CODE, LEFT_HYPHEN_MIN_CODE, RIGHT_HYPHEN_MIN_CODE};
+
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        vm.history = crate::cmd::SPOTLESS;
+        vm.eqtb.set_int_par(LEFT_HYPHEN_MIN_CODE, 1);
+        vm.eqtb.set_int_par(RIGHT_HYPHEN_MIN_CODE, 1);
+        vm.eqtb.set_int_par(LANGUAGE_CODE, 0);
+        feed_patterns(&mut vm, "a1b");
+        feed_exception(&mut vm, "aba-ba");
+        vm.ensure_trie();
+
+        let mut buf = [0xFFu8; 80];
+        vm.hyph.hyphenate_into(b"ababa", 0, 1, 1, &mut buf);
+        assert_eq!(&buf[..=5], vm.hyph.hyphenate(b"ababa", 0, 1, 1).as_slice());
+        assert_eq!(buf[3] % 2, 1);
+
+        let long_word = vec![b'a'; 70];
+        let mut long_buf = vec![0xFFu8; 71];
+        vm.hyph.hyphenate_into(&long_word, 0, 2, 2, &mut long_buf);
+        assert_eq!(long_buf, vm.hyph.hyphenate(&long_word, 0, 2, 2));
+
+        let mut empty_buf = [0xFFu8; 1];
+        vm.hyph.hyphenate_into(b"", 0, 2, 2, &mut empty_buf);
+        assert_eq!(empty_buf, [0]);
     }
 }

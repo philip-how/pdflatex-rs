@@ -826,9 +826,8 @@ impl Vm {
         if let Some(mut p) = head {
             let mut prev = None;
             loop {
-                let node = self.nodes.get(p).cloned();
                 let allowed = matches!(
-                    node,
+                    self.nodes.get(p),
                     Some(Node::Char { .. })
                         | Some(Node::Kern { .. })
                         | Some(Node::HList(_))
@@ -1301,7 +1300,7 @@ impl EdgeProtrusion {
         self.width
     }
 
-    fn variations(&mut self, vm: &mut Vm) -> (i32, i32) {
+    fn variations(&mut self, vm: &mut Vm, cache: &mut MarginKernVarCache) -> (i32, i32) {
         let Some(character) = self.character else {
             return (0, 0);
         };
@@ -1311,13 +1310,54 @@ impl EdgeProtrusion {
                 return result;
             }
         }
-        let (result, succeeded) = character.margin_kern_variations(vm);
-        // A missing TFM can report an error and leave the engine running.
-        // A reused TFM can rebind an existing font during substitution.
+        let (result, succeeded) = cache.resolve(vm, character, generation);
+        // A missing TFM can report a recoverable error without stopping the VM.
         if succeeded && generation == vm.font_expand.cache_generation() {
             self.variations = Some((generation, result));
         }
         result
+    }
+}
+
+/// Paragraph-scoped direct-mapped cache for [`EdgeChar::margin_kern_variations`].
+///
+/// Keyed by `(EdgeChar, cache_generation)` so any font-expansion chain mutation
+/// invalidates all entries in O(1), and failed/uninitialized lookups are never cached.
+struct MarginKernVarCache {
+    generation: u64,
+    entries: [Option<(EdgeChar, (i32, i32))>; 128],
+}
+
+impl MarginKernVarCache {
+    fn new(generation: u64) -> Self {
+        Self {
+            generation,
+            entries: [None; 128],
+        }
+    }
+
+    #[inline]
+    fn resolve(&mut self, vm: &mut Vm, edge: EdgeChar, generation: u64) -> ((i32, i32), bool) {
+        if self.generation != generation {
+            self.entries.fill(None);
+            self.generation = generation;
+        }
+        let slot = &mut self.entries[edge.character() as usize & 127];
+        if let Some((cached_edge, result)) = *slot {
+            if cached_edge == edge {
+                return (result, true);
+            }
+        }
+        let (result, succeeded) = edge.margin_kern_variations(vm);
+        // A missing TFM, uninitialized `elink`, or font rebind can emit diagnostics
+        // or change subsequent lookups; only cache clean, side-effect-free hits.
+        let elink_ok = vm.font_expand.get(edge.font()).is_none_or(|info| {
+            (info.stretch.is_none() && info.shrink.is_none()) || info.elink.is_some()
+        });
+        if succeeded && elink_ok && generation == vm.font_expand.cache_generation() {
+            *slot = Some((edge, result));
+        }
+        (result, succeeded)
     }
 }
 
@@ -1385,6 +1425,7 @@ struct LineBreaker<'a> {
     /// `just_box`), borrowed by the display-math builder to measure the
     /// interrupted paragraph's final line.
     last_box: Option<NodeId>,
+    margin_kern_vars: Option<MarginKernVarCache>,
 }
 
 impl<'a> LineBreaker<'a> {
@@ -1402,7 +1443,8 @@ impl<'a> LineBreaker<'a> {
             hyphenated: HYPHENATED,
             total_demerits: 0,
         };
-        let entries = vec![std::mem::replace(&mut sentinel, Entry::Free)];
+        let mut entries = Vec::with_capacity(32);
+        entries.push(std::mem::replace(&mut sentinel, Entry::Free));
         // tex.web §813: `prev_graf mod @'200000` (65536), div @'20000000
         // (4194304), and (div @'200000) mod @'100 (mod 64).
         let init_cur_lang = (encoded_prev_graf % 65_536).clamp(0, 255) as u8;
@@ -1413,7 +1455,7 @@ impl<'a> LineBreaker<'a> {
             temp_head,
             prev_graf: line_base,
             entries,
-            passives: Vec::new(),
+            passives: Vec::with_capacity(32),
             passive: None,
             printed_node: Some(temp_head),
             pass_number: 0,
@@ -1455,6 +1497,7 @@ impl<'a> LineBreaker<'a> {
             l_hyf: init_l_hyf,
             r_hyf: init_r_hyf,
             last_box: None,
+            margin_kern_vars: None,
         }
     }
 
@@ -1514,65 +1557,137 @@ impl<'a> LineBreaker<'a> {
                     break;
                 }
                 self.cur_p = Some(p);
-                let node = self.vm.nodes.get(p).cloned();
-                match node {
-                    Some(Node::Char { .. }) => {
-                        let mut last = p;
-                        let mut expand_font = None;
-                        let mut expandable = false;
-                        let mut q = Some(p);
-                        while let Some(c) = q {
-                            if self.vm.done {
-                                break;
-                            }
-                            let Some(Node::Char { font, character }) =
-                                self.vm.nodes.get(c).cloned()
-                            else {
-                                break;
-                            };
-                            let w = self.vm.font(font).char_width(character);
-                            self.active_width[0] += w;
-                            if level2 {
-                                // This character run cannot change font
-                                // parameters or trigger font substitution.
-                                if expand_font != Some(font) {
-                                    expandable = self.check_expand_pars(font);
-                                    expand_font = Some(font);
-                                }
-                                if expandable {
-                                    self.prev_char_p = Some(c);
-                                    let (stretch, shrink) =
-                                        self.vm.char_expansion(font, character, w);
-                                    self.active_width[6] += stretch;
-                                    self.active_width[7] += shrink;
-                                }
-                            }
-                            last = c;
-                            q = self.vm.nodes.link(c);
-                        }
-                        // The next breakpoint can start its right-edge scan
-                        // here instead of following the same run again.
-                        self.prev_p = Some(last);
-                        cur_p = q;
-                        continue;
+                let action = match self.vm.nodes.get(p) {
+                    Some(Node::Char { font, character }) => {
+                        Some((0u8, *font, *character, 0, 0, None, None))
                     }
                     Some(Node::HList(b)) | Some(Node::VList(b)) => {
                         self.active_width[0] += b.width;
+                        None
                     }
                     Some(Node::Rule { width, .. }) => {
-                        self.active_width[0] += width;
+                        self.active_width[0] += *width;
+                        None
                     }
                     Some(Node::Whatsit(crate::nodes::Whatsit::Language {
                         number,
                         left_hyphen_min,
                         right_hyphen_min,
                     })) => {
-                        self.cur_lang = number.clamp(0, 255) as u8;
-                        self.l_hyf = left_hyphen_min;
-                        self.r_hyf = right_hyphen_min;
+                        self.cur_lang = (*number).clamp(0, 255) as u8;
+                        self.l_hyf = *left_hyphen_min;
+                        self.r_hyf = *right_hyphen_min;
+                        None
                     }
-                    Some(Node::Whatsit(_)) => {}
-                    Some(Node::Glue { .. }) => {
+                    Some(Node::Glue { .. }) => Some((1, FontId::NULL, 0, 0, 0, None, None)),
+                    Some(Node::Kern { width, subtype }) => {
+                        Some((2, FontId::NULL, *subtype, *width, 0, None, None))
+                    }
+                    Some(Node::Ligature {
+                        font, character, ..
+                    }) => Some((3, *font, *character, 0, 0, None, None)),
+                    Some(Node::Disc {
+                        replace_count,
+                        pre_break,
+                        post_break,
+                    }) => Some((
+                        4,
+                        FontId::NULL,
+                        *replace_count,
+                        0,
+                        0,
+                        *pre_break,
+                        *post_break,
+                    )),
+                    Some(Node::Math { subtype, width }) => {
+                        Some((5, FontId::NULL, *subtype, *width, 0, None, None))
+                    }
+                    Some(Node::Penalty { penalty }) => {
+                        Some((6, FontId::NULL, 0, *penalty, 0, None, None))
+                    }
+                    _ => None,
+                };
+                match action {
+                    Some((0, first_font, first_char, _, _, _, _)) => {
+                        let mut last = p;
+                        let mut expand_font = None;
+                        let mut expand_limits: Option<(Option<FontId>, Option<FontId>)> = None;
+                        let mut cur_font = first_font;
+                        let mut cur_metrics = self.vm.font(cur_font);
+                        let first_width = cur_metrics.char_width(first_char);
+                        // Preserve the original addition order for signed widths.
+                        let mut width_sum = self.active_width[0] + first_width;
+                        let mut stretch_sum = self.active_width[6];
+                        let mut shrink_sum = self.active_width[7];
+                        if level2 {
+                            expand_limits = self.check_expand_pars(first_font);
+                            expand_font = Some(first_font);
+                            if let Some((sf, kf)) = expand_limits {
+                                self.prev_char_p = Some(p);
+                                let (st, sh) = self.vm.char_expansion_with_limits(
+                                    first_font, sf, kf, first_char, first_width,
+                                );
+                                stretch_sum += st;
+                                shrink_sum += sh;
+                            }
+                            cur_metrics = self.vm.font(cur_font);
+                        }
+                        let mut q = self.vm.nodes.link(p);
+                        if !level2 {
+                            while let Some(c) = q {
+                                let Some(Node::Char { font, character }) = self.vm.nodes.get(c)
+                                else {
+                                    break;
+                                };
+                                let (font, character) = (*font, *character);
+                                if font != cur_font {
+                                    cur_font = font;
+                                    cur_metrics = self.vm.font(cur_font);
+                                }
+                                width_sum += cur_metrics.char_width(character);
+                                last = c;
+                                q = self.vm.nodes.link(c);
+                            }
+                        } else {
+                            while let Some(c) = q {
+                                if self.vm.done {
+                                    break;
+                                }
+                                let Some(Node::Char { font, character }) = self.vm.nodes.get(c)
+                                else {
+                                    break;
+                                };
+                                let (font, character) = (*font, *character);
+                                let w = self.vm.font(font).char_width(character);
+                                width_sum += w;
+                                // This character run cannot change font
+                                // parameters or trigger font substitution.
+                                if expand_font != Some(font) {
+                                    expand_limits = self.check_expand_pars(font);
+                                    expand_font = Some(font);
+                                }
+                                if let Some((sf, kf)) = expand_limits {
+                                    self.prev_char_p = Some(c);
+                                    let (st, sh) = self.vm.char_expansion_with_limits(
+                                        font, sf, kf, character, w,
+                                    );
+                                    stretch_sum += st;
+                                    shrink_sum += sh;
+                                }
+                                last = c;
+                                q = self.vm.nodes.link(c);
+                            }
+                            self.active_width[6] = stretch_sum;
+                            self.active_width[7] = shrink_sum;
+                        }
+                        self.active_width[0] = width_sum;
+                        // The next breakpoint can start its right-edge scan
+                        // here instead of following the same run again.
+                        self.prev_p = Some(last);
+                        cur_p = q;
+                        continue;
+                    }
+                    Some((1, _, _, _, _, _, _)) => {
                         if auto_breaking {
                             let legal = Self::glue_break_legal(
                                 self.prev_p.and_then(|q| self.vm.nodes.get(q)),
@@ -1582,9 +1697,10 @@ impl<'a> LineBreaker<'a> {
                             }
                         }
                         self.check_shrinkage(p);
-                        let Some(Node::Glue { spec, .. }) = self.vm.nodes.get(p).cloned() else {
+                        let Some(Node::Glue { spec, .. }) = self.vm.nodes.get(p) else {
                             break;
                         };
+                        let spec = *spec;
                         self.active_width[0] += spec.width;
                         self.active_width[1 + spec.stretch_order as usize] += spec.stretch;
                         self.active_width[5] += spec.shrink;
@@ -1592,15 +1708,13 @@ impl<'a> LineBreaker<'a> {
                             self.try_hyphenate(p);
                         }
                     }
-                    Some(Node::Kern { width, subtype }) => {
+                    Some((2, _, subtype, width, _, _, _)) => {
                         if subtype == crate::nodes::EXPLICIT {
                             let legal = auto_breaking
                                 && match self.vm.nodes.link(p) {
-                                    Some(next) => match self.vm.nodes.get(next) {
-                                        Some(Node::Char { .. }) => false,
-                                        Some(Node::Glue { .. }) => true,
-                                        _ => false,
-                                    },
+                                    Some(next) => {
+                                        matches!(self.vm.nodes.get(next), Some(Node::Glue { .. }))
+                                    }
                                     None => false,
                                 };
                             if legal {
@@ -1613,23 +1727,21 @@ impl<'a> LineBreaker<'a> {
                             self.active_width[7] += self.vm.kern_shrink(self.prev_char_p, p);
                         }
                     }
-                    Some(Node::Ligature {
-                        font, character, ..
-                    }) => {
+                    Some((3, font, character, _, _, _, _)) => {
                         let w = self.vm.font(font).char_width(character);
                         self.active_width[0] += w;
-                        if level2 && self.check_expand_pars(font) {
-                            self.prev_char_p = Some(p);
-                            let (stretch, shrink) = self.vm.char_expansion(font, character, w);
-                            self.active_width[6] += stretch;
-                            self.active_width[7] += shrink;
+                        if level2 {
+                            if let Some((sf, kf)) = self.check_expand_pars(font) {
+                                self.prev_char_p = Some(p);
+                                let (stretch, shrink) = self
+                                    .vm
+                                    .char_expansion_with_limits(font, sf, kf, character, w);
+                                self.active_width[6] += stretch;
+                                self.active_width[7] += shrink;
+                            }
                         }
                     }
-                    Some(Node::Disc {
-                        replace_count,
-                        pre_break,
-                        post_break,
-                    }) => {
+                    Some((4, _, replace_count, _, _, pre_break, post_break)) => {
                         let mut disc_width = 0;
                         let mut disc_stretch = 0;
                         let mut disc_shrink = 0;
@@ -1682,16 +1794,13 @@ impl<'a> LineBreaker<'a> {
                         cur_p = s;
                         continue;
                     }
-                    Some(Node::Math { subtype, width }) => {
+                    Some((5, _, subtype, width, _, _, _)) => {
                         auto_breaking = subtype == 1;
-                        let _ = width;
                         let legal = auto_breaking
                             && match self.vm.nodes.link(p) {
-                                Some(next) => match self.vm.nodes.get(next) {
-                                    Some(Node::Char { .. }) => false,
-                                    Some(Node::Glue { .. }) => true,
-                                    _ => false,
-                                },
+                                Some(next) => {
+                                    matches!(self.vm.nodes.get(next), Some(Node::Glue { .. }))
+                                }
                                 None => false,
                             };
                         if legal {
@@ -1699,10 +1808,9 @@ impl<'a> LineBreaker<'a> {
                         }
                         self.active_width[0] += width;
                     }
-                    Some(Node::Penalty { penalty }) => {
+                    Some((6, _, _, penalty, _, _, _)) => {
                         self.try_break(penalty, false);
                     }
-                    Some(Node::Mark { .. }) | Some(Node::Ins { .. }) | Some(Node::Adjust(_)) => {}
                     _ => {}
                 }
                 self.prev_p = Some(p);
@@ -1767,13 +1875,11 @@ impl<'a> LineBreaker<'a> {
         }
         // §813: an existing final glue node becomes the infinite penalty;
         // otherwise a fresh penalty is appended.
-        let tail_is_glue = matches!(self.vm.nodes.get(tail), Some(Node::Glue { .. }));
-        if tail == self.temp_head || !tail_is_glue {
-            let p = self.vm.nodes.alloc(Node::Penalty {
-                penalty: INF_PENALTY,
-            });
-            self.vm.nodes.set_link(tail, Some(p));
-        } else if let Some(Node::Glue { leader, .. }) = self.vm.nodes.get(tail).cloned() {
+        let tail_glue_leader = match self.vm.nodes.get(tail) {
+            Some(Node::Glue { leader, .. }) if tail != self.temp_head => Some(*leader),
+            _ => None,
+        };
+        if let Some(leader) = tail_glue_leader {
             // tex.web §813 changes that glue node into the penalty in place.
             self.vm.nodes.flush_node_list(leader);
             self.vm.nodes.replace_node(
@@ -1782,6 +1888,12 @@ impl<'a> LineBreaker<'a> {
                     penalty: INF_PENALTY,
                 },
             );
+        } else {
+            let p = self.vm.nodes.alloc(Node::Penalty {
+                penalty: INF_PENALTY,
+            });
+            self.vm.nodes.set_link(tail, Some(p));
+            tail = p;
         }
         let fill = self.vm.eqtb.glue_par(PAR_FILL_SKIP_CODE);
         let p = self.vm.nodes.alloc(Node::Glue {
@@ -1789,10 +1901,6 @@ impl<'a> LineBreaker<'a> {
             subtype: PAR_FILL_SKIP_CODE as u8 + 1,
             leader: None,
         });
-        let mut tail = self.temp_head;
-        while let Some(n) = self.vm.nodes.link(tail) {
-            tail = n;
-        }
         self.vm.nodes.set_link(tail, Some(p));
     }
 
@@ -1969,13 +2077,6 @@ impl<'a> LineBreaker<'a> {
         }
     }
 
-    fn fitness(&self, i: usize) -> u8 {
-        match self.entries.get(i) {
-            Some(Entry::Active { fitness, .. }) => *fitness,
-            _ => 0,
-        }
-    }
-
     fn break_node(&self, i: usize) -> Option<usize> {
         match self.entries.get(i) {
             Some(Entry::Active { break_node, .. }) => *break_node,
@@ -2043,16 +2144,16 @@ impl<'a> LineBreaker<'a> {
     /// `check_expand_pars` (`pdftex.web:20662`): paragraph-wide step and
     /// limit agreement.  `max_stretch_ratio`/`max_shrink_ratio`/
     /// `cur_font_step` are initialized once by `run`.
-    fn check_expand_pars(&mut self, font: FontId) -> bool {
+    fn check_expand_pars(&mut self, font: FontId) -> Option<(Option<FontId>, Option<FontId>)> {
         if self.vm.done {
-            return false;
+            return None;
         }
         let info = match self.vm.font_expand.get(font) {
-            Some(info) => info.clone(),
-            None => return false,
+            Some(info) => *info,
+            None => return None,
         };
         if info.step == 0 || (info.stretch.is_none() && info.shrink.is_none()) {
-            return false;
+            return None;
         }
         if self.cur_font_step < 0 {
             self.cur_font_step = info.step;
@@ -2061,7 +2162,7 @@ impl<'a> LineBreaker<'a> {
                 "font expansion",
                 "using fonts with different step of expansion in one paragraph is not allowed",
             );
-            return false;
+            return None;
         }
         if let Some(k) = info.stretch {
             let ratio = self
@@ -2077,7 +2178,7 @@ impl<'a> LineBreaker<'a> {
                     "font expansion",
                     "using fonts with different limit of expansion in one paragraph is not allowed",
                 );
-                return false;
+                return None;
             }
         }
         if let Some(k) = info.shrink {
@@ -2094,10 +2195,10 @@ impl<'a> LineBreaker<'a> {
                     "font expansion",
                     "using fonts with different limit of expansion in one paragraph is not allowed",
                 );
-                return false;
+                return None;
             }
         }
-        true
+        Some((info.stretch, info.shrink))
     }
 
     /// `@<Add the width of node |s| to |disc_width|@>` and its subtract
@@ -2113,31 +2214,30 @@ impl<'a> LineBreaker<'a> {
         level2: bool,
         sign: i32,
     ) {
-        let node = self.vm.nodes.get(id).cloned();
-        match node {
-            Some(Node::Char { font, character }) => {
-                let w = self.vm.font(font).char_width(character);
-                *width += sign * w;
-                if level2 && self.check_expand_pars(font) {
-                    self.prev_char_p = Some(id);
-                    let (st, sh) = self.vm.char_expansion(font, character, w);
-                    *stretch += sign * st;
-                    *shrink += sign * sh;
-                }
-            }
-            Some(Node::Ligature {
+        let kind = match self.vm.nodes.get(id) {
+            Some(Node::Char { font, character })
+            | Some(Node::Ligature {
                 font, character, ..
-            }) => {
+            }) => Some((0u8, *font, *character, 0)),
+            Some(Node::Kern { width: kw, subtype }) => Some((1, FontId::NULL, *subtype, *kw)),
+            _ => None,
+        };
+        match kind {
+            Some((0, font, character, _)) => {
                 let w = self.vm.font(font).char_width(character);
                 *width += sign * w;
-                if level2 && self.check_expand_pars(font) {
-                    self.prev_char_p = Some(id);
-                    let (st, sh) = self.vm.char_expansion(font, character, w);
-                    *stretch += sign * st;
-                    *shrink += sign * sh;
+                if level2 {
+                    if let Some((sf, kf)) = self.check_expand_pars(font) {
+                        self.prev_char_p = Some(id);
+                        let (st, sh) = self
+                            .vm
+                            .char_expansion_with_limits(font, sf, kf, character, w);
+                        *stretch += sign * st;
+                        *shrink += sign * sh;
+                    }
                 }
             }
-            Some(Node::Kern { width: kw, subtype }) => {
+            Some((1, _, subtype, kw)) => {
                 *width += sign * kw;
                 if level2 && subtype == crate::nodes::NORMAL {
                     *stretch += sign * self.vm.kern_stretch(self.prev_char_p, id);
@@ -2186,8 +2286,8 @@ impl<'a> LineBreaker<'a> {
         // replacement list so the next display starts after it.
         if self.tracing() > 0 && self.cur_p == self.printed_node {
             if let Some(p) = self.cur_p {
-                if let Some(Node::Disc { replace_count, .. }) = self.vm.nodes.get(p).cloned() {
-                    for _ in 0..replace_count {
+                if let Some(Node::Disc { replace_count, .. }) = self.vm.nodes.get(p) {
+                    for _ in 0..*replace_count {
                         if let Some(next) = self
                             .printed_node
                             .and_then(|printed| self.vm.nodes.link(printed))
@@ -2216,6 +2316,14 @@ impl<'a> LineBreaker<'a> {
         self.cur_active_width = self.active_width;
         let protrude = self.vm.eqtb.int_par(PDF_PROTRUDE_CHARS_CODE) > 1;
         let expand = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
+        let tracing = self.tracing() > 0;
+        let line_penalty = self.vm.eqtb.int_par(LINE_PENALTY_CODE);
+        let adj_demerits = self.vm.eqtb.int_par(ADJ_DEMERITS_CODE);
+        let hyphen_demerits = if self.cur_p.is_some() {
+            self.vm.eqtb.int_par(DOUBLE_HYPHEN_DEMERITS_CODE)
+        } else {
+            self.vm.eqtb.int_par(FINAL_HYPHEN_DEMERITS_CODE)
+        };
         let mut right_edge = None;
         let mut line_edges = None;
         let mut left_protrusion = EdgeProtrusion::default();
@@ -2223,15 +2331,33 @@ impl<'a> LineBreaker<'a> {
 
         loop {
             let r = self.entry_link(prev_r);
-            if matches!(self.entries.get(r), Some(Entry::Delta { .. })) {
-                for k in 0..8 {
-                    self.cur_active_width[k] += self.delta_width(r, k);
-                }
-                prev_prev_r = prev_r;
-                prev_r = r;
-                continue;
-            }
-            let l = self.line_number(r);
+            let (r_link, r_break_node, l, r_fitness, r_hyphenated, r_total_demerits) =
+                match self.entries.get(r) {
+                    Some(Entry::Delta { width, .. }) => {
+                        for k in 0..8 {
+                            self.cur_active_width[k] += width[k];
+                        }
+                        prev_prev_r = prev_r;
+                        prev_r = r;
+                        continue;
+                    }
+                    Some(Entry::Active {
+                        link,
+                        break_node,
+                        line_number,
+                        fitness,
+                        hyphenated,
+                        total_demerits,
+                    }) => (
+                        *link,
+                        *break_node,
+                        *line_number,
+                        *fitness,
+                        *hyphenated,
+                        *total_demerits,
+                    ),
+                    _ => (usize::MAX, None, MAX_HALFWORD, 0, false, 0),
+                };
             if l > old_l {
                 if self.minimum_demerits < AWFUL_BAD && (old_l != self.easy_line || r == 0) {
                     self.create_new_active_nodes(
@@ -2250,7 +2376,7 @@ impl<'a> LineBreaker<'a> {
             let mut shortfall = line_width - self.cur_active_width[0];
             if protrude {
                 use crate::nodes::MarginSide::{Left, Right};
-                let start = match self.break_node(r) {
+                let start = match r_break_node {
                     Some(passive) => self.passives[passive].cur_break,
                     None => self.vm.nodes.link(self.temp_head),
                 };
@@ -2278,8 +2404,11 @@ impl<'a> LineBreaker<'a> {
                 let mut margin_kern_stretch = 0;
                 let mut margin_kern_shrink = 0;
                 if protrude {
-                    let (left_stretch, left_shrink) = left_protrusion.variations(self.vm);
-                    let (right_stretch, right_shrink) = right_protrusion.variations(self.vm);
+                    let cache = self.margin_kern_vars.get_or_insert_with(|| {
+                        MarginKernVarCache::new(self.vm.font_expand.cache_generation())
+                    });
+                    let (left_stretch, left_shrink) = left_protrusion.variations(self.vm, cache);
+                    let (right_stretch, right_shrink) = right_protrusion.variations(self.vm, cache);
                     margin_kern_stretch = left_stretch + right_stretch;
                     margin_kern_shrink = left_shrink + right_shrink;
                 }
@@ -2307,7 +2436,7 @@ impl<'a> LineBreaker<'a> {
             if b > arith::INF_BAD || pi == EJECT_PENALTY {
                 if self.final_pass
                     && self.minimum_demerits == AWFUL_BAD
-                    && self.entry_link(r) == 0
+                    && r_link == 0
                     && prev_r == 0
                 {
                     artificial_demerits = true;
@@ -2327,15 +2456,34 @@ impl<'a> LineBreaker<'a> {
             let d0 = if artificial_demerits {
                 0
             } else {
-                self.demerits(pi, b, fit_class, r, break_type)
+                let mut d = line_penalty + b;
+                if d.abs() >= 10_000 {
+                    d = 100_000_000;
+                } else {
+                    d *= d;
+                }
+                if pi != 0 {
+                    if pi > 0 {
+                        d += pi * pi;
+                    } else if pi > EJECT_PENALTY {
+                        d -= pi * pi;
+                    }
+                }
+                if break_type == HYPHENATED && r_hyphenated {
+                    d += hyphen_demerits;
+                }
+                if (fit_class as i32 - r_fitness as i32).abs() > 1 {
+                    d += adj_demerits;
+                }
+                d
             };
-            if self.tracing() > 0 {
+            if tracing {
                 self.trace_feasible_break(b, pi, d0, artificial_demerits, r);
             }
-            let d = d0 + self.total_demerits(r);
+            let d = d0 + r_total_demerits;
             if d <= self.minimal_demerits[fit_class as usize] {
                 self.minimal_demerits[fit_class as usize] = d;
-                self.best_place[fit_class as usize] = self.break_node(r);
+                self.best_place[fit_class as usize] = r_break_node;
                 self.best_pl_line[fit_class as usize] = l;
                 if d < self.minimum_demerits {
                     self.minimum_demerits = d;
@@ -2559,47 +2707,6 @@ impl<'a> LineBreaker<'a> {
         }
     }
 
-    fn demerits(&mut self, pi: i32, b: i32, fit_class: u8, r: usize, break_type: bool) -> i32 {
-        let line_penalty = self.vm.eqtb.int_par(LINE_PENALTY_CODE);
-        let mut d = line_penalty + b;
-        if d.abs() >= 10_000 {
-            d = 100_000_000;
-        } else {
-            d *= d;
-        }
-        if pi != 0 {
-            if pi > 0 {
-                d += pi * pi;
-            } else if pi > EJECT_PENALTY {
-                d -= pi * pi;
-            }
-        }
-        if break_type == HYPHENATED {
-            let prev_hyphenated = match self.entries.get(r) {
-                Some(Entry::Active { hyphenated, .. }) => *hyphenated,
-                _ => false,
-            };
-            if prev_hyphenated {
-                if self.cur_p.is_some() {
-                    d += self.vm.eqtb.int_par(DOUBLE_HYPHEN_DEMERITS_CODE);
-                } else {
-                    d += self.vm.eqtb.int_par(FINAL_HYPHEN_DEMERITS_CODE);
-                }
-            }
-        }
-        if (fit_class as i32 - self.fitness(r) as i32).abs() > 1 {
-            d += self.vm.eqtb.int_par(ADJ_DEMERITS_CODE);
-        }
-        d
-    }
-
-    fn delta_width(&self, i: usize, k: usize) -> i32 {
-        match self.entries.get(i) {
-            Some(Entry::Delta { width, .. }) => width[k],
-            _ => 0,
-        }
-    }
-
     fn compute_new_line_width(&mut self, l: i32, old_l: &mut i32, line_width: &mut i32) {
         if l > self.easy_line {
             *line_width = self.second_width;
@@ -2632,25 +2739,19 @@ impl<'a> LineBreaker<'a> {
             *no_break_yet = false;
         }
         // Insert a delta node to prepare for breaks at cur_p.
-        if matches!(self.entries.get(*prev_r), Some(Entry::Delta { .. })) {
+        if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
             for k in 0..8 {
-                if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
-                    width[k] = width[k] - self.cur_active_width[k] + self.break_width[k];
-                }
+                width[k] = width[k] - self.cur_active_width[k] + self.break_width[k];
             }
         } else if *prev_r == 0 {
             self.active_width = self.break_width;
         } else {
-            let q = self.entries.len();
-            self.entries.push(Entry::Delta {
-                link: r,
-                width: [0; 8],
-            });
+            let mut width = [0i32; 8];
             for k in 0..8 {
-                if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(q) {
-                    width[k] = self.break_width[k] - self.cur_active_width[k];
-                }
+                width[k] = self.break_width[k] - self.cur_active_width[k];
             }
+            let q = self.entries.len();
+            self.entries.push(Entry::Delta { link: r, width });
             self.set_entry_link(*prev_r, q);
             *prev_prev_r = *prev_r;
             *prev_r = q;
@@ -2693,16 +2794,12 @@ impl<'a> LineBreaker<'a> {
         self.minimum_demerits = AWFUL_BAD;
 
         if r != 0 {
-            let q = self.entries.len();
-            self.entries.push(Entry::Delta {
-                link: r,
-                width: [0; 8],
-            });
+            let mut width = [0i32; 8];
             for k in 0..8 {
-                if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(q) {
-                    width[k] = self.cur_active_width[k] - self.break_width[k];
-                }
+                width[k] = self.cur_active_width[k] - self.break_width[k];
             }
+            let q = self.entries.len();
+            self.entries.push(Entry::Delta { link: r, width });
             self.set_entry_link(*prev_r, q);
             *prev_prev_r = *prev_r;
             *prev_r = q;
@@ -2718,8 +2815,9 @@ impl<'a> LineBreaker<'a> {
                     replace_count,
                     post_break,
                     ..
-                }) = self.vm.nodes.get(cur).cloned()
+                }) = self.vm.nodes.get(cur)
                 {
+                    let (replace_count, post_break) = (*replace_count, *post_break);
                     let level2 = self.vm.eqtb.int_par(PDF_ADJUST_SPACING_CODE) > 1;
                     let mut width = self.break_width[0];
                     let mut stretch = self.break_width[6];
@@ -2753,7 +2851,7 @@ impl<'a> LineBreaker<'a> {
             }
         }
         while let Some(id) = s {
-            let Some(node) = self.vm.nodes.get(id).cloned() else {
+            let Some(node) = self.vm.nodes.get(id) else {
                 break;
             };
             match node {
@@ -2764,12 +2862,12 @@ impl<'a> LineBreaker<'a> {
                     self.break_width[5] -= spec.shrink;
                 }
                 Node::Penalty { .. } => {}
-                Node::Math { width, .. } => self.break_width[0] -= width,
+                Node::Math { width, .. } => self.break_width[0] -= *width,
                 Node::Kern { width, subtype } => {
-                    if subtype != crate::nodes::EXPLICIT {
+                    if *subtype != crate::nodes::EXPLICIT {
                         break;
                     }
-                    self.break_width[0] -= width;
+                    self.break_width[0] -= *width;
                 }
                 _ => break,
             }
@@ -2782,34 +2880,39 @@ impl<'a> LineBreaker<'a> {
         self.entries[r] = Entry::Free;
         if *prev_r == 0 {
             let r2 = self.entry_link(0);
-            if matches!(self.entries.get(r2), Some(Entry::Delta { .. })) {
+            if let Some(Entry::Delta { link, width }) = self.entries.get(r2) {
+                let (r2_link, r2_width) = (*link, *width);
                 for k in 0..8 {
-                    self.active_width[k] += self.delta_width(r2, k);
+                    self.active_width[k] += r2_width[k];
                 }
                 self.cur_active_width = self.active_width;
-                self.set_entry_link(0, self.entry_link(r2));
+                self.set_entry_link(0, r2_link);
                 self.entries[r2] = Entry::Free;
             }
-        } else if matches!(self.entries.get(*prev_r), Some(Entry::Delta { .. })) {
-            let r2 = self.entry_link(*prev_r);
+        } else if let Some(Entry::Delta { link, width }) = self.entries.get(*prev_r) {
+            let (r2, prev_width) = (*link, *width);
             if r2 == 0 {
                 for k in 0..8 {
-                    self.cur_active_width[k] -= self.delta_width(*prev_r, k);
+                    self.cur_active_width[k] -= prev_width[k];
                 }
                 self.set_entry_link(*prev_prev_r, 0);
                 self.entries[*prev_r] = Entry::Free;
                 *prev_r = *prev_prev_r;
-            } else if matches!(self.entries.get(r2), Some(Entry::Delta { .. })) {
+            } else if let Some(Entry::Delta {
+                link: r2_link,
+                width: r2_width,
+            }) = self.entries.get(r2)
+            {
+                let (r2_link, r2_width) = (*r2_link, *r2_width);
                 for k in 0..8 {
-                    self.cur_active_width[k] += self.delta_width(r2, k);
+                    self.cur_active_width[k] += r2_width[k];
                 }
-                for k in 0..8 {
-                    let combined = self.delta_width(*prev_r, k) + self.delta_width(r2, k);
-                    if let Some(Entry::Delta { width, .. }) = self.entries.get_mut(*prev_r) {
-                        width[k] = combined;
+                if let Some(Entry::Delta { link, width }) = self.entries.get_mut(*prev_r) {
+                    for k in 0..8 {
+                        width[k] += r2_width[k];
                     }
+                    *link = r2_link;
                 }
-                self.set_entry_link(*prev_r, self.entry_link(r2));
                 self.entries[r2] = Entry::Free;
             }
         }
@@ -2891,8 +2994,14 @@ impl<'a> LineBreaker<'a> {
         let mut post_disc_break = false;
         let mut add_rightskip = true;
         if let Some(id) = q {
-            match self.vm.nodes.get(id).cloned() {
-                Some(Node::Glue { .. }) => {
+            let kind = match self.vm.nodes.get(id) {
+                Some(Node::Glue { .. }) => 1u8,
+                Some(Node::Disc { .. }) => 2,
+                Some(Node::Math { .. }) | Some(Node::Kern { .. }) => 3,
+                _ => 0,
+            };
+            match kind {
+                1 => {
                     let right = self.vm.eqtb.glue_par(RIGHT_SKIP_CODE);
                     if let Some(Node::Glue { spec, subtype, .. }) = self.vm.nodes.get_mut(id) {
                         *spec = right;
@@ -2900,7 +3009,7 @@ impl<'a> LineBreaker<'a> {
                     }
                     add_rightskip = false;
                 }
-                Some(Node::Disc { .. }) => {
+                2 => {
                     let (head, post) = self.change_disc_to_compulsory(id);
                     if head.is_some() {
                         q = head;
@@ -2908,7 +3017,7 @@ impl<'a> LineBreaker<'a> {
                     post_disc_break = post;
                     disc_break = true;
                 }
-                Some(Node::Math { .. }) | Some(Node::Kern { .. }) => {
+                3 => {
                     if let Some(Node::Math { width, .. }) = self.vm.nodes.get_mut(id) {
                         *width = 0;
                     } else if let Some(Node::Kern { width, .. }) = self.vm.nodes.get_mut(id) {
@@ -3066,10 +3175,11 @@ impl<'a> LineBreaker<'a> {
             replace_count,
             pre_break,
             post_break,
-        }) = self.vm.nodes.get(q).cloned()
+        }) = self.vm.nodes.get(q)
         else {
             return (None, false);
         };
+        let (replace_count, pre_break, post_break) = (*replace_count, *pre_break, *post_break);
         let mut post_disc_break = false;
         let mut r = if replace_count == 0 {
             self.vm.nodes.link(q)
@@ -3246,13 +3356,13 @@ impl<'a> LineBreaker<'a> {
         let mut hf;
         let mut c;
         loop {
-            match self.vm.nodes.get(cur).cloned() {
+            match self.vm.nodes.get(cur) {
                 Some(Node::Char { font, character }) => {
-                    c = character;
-                    hf = font;
+                    c = *character;
+                    hf = *font;
                 }
-                Some(Node::Ligature { font, list, .. }) => {
-                    let Some(first) = list else {
+                Some(Node::Ligature { list, .. }) => {
+                    let Some(first) = *list else {
                         s = self.vm.nodes.link(cur);
                         if let Some(n) = s {
                             prev_s = cur;
@@ -3265,16 +3375,14 @@ impl<'a> LineBreaker<'a> {
                     let Some(Node::Char {
                         font: f,
                         character: ch,
-                        ..
-                    }) = self.vm.nodes.get(first).cloned()
+                    }) = self.vm.nodes.get(first)
                     else {
                         return;
                     };
-                    c = ch;
-                    hf = f;
-                    let _ = font;
+                    c = *ch;
+                    hf = *f;
                 }
-                Some(Node::Kern { subtype, .. }) if subtype == crate::nodes::NORMAL => {
+                Some(Node::Kern { subtype, .. }) if *subtype == crate::nodes::NORMAL => {
                     s = self.vm.nodes.link(cur);
                     if let Some(n) = s {
                         prev_s = cur;
@@ -3289,9 +3397,9 @@ impl<'a> LineBreaker<'a> {
                     left_hyphen_min,
                     right_hyphen_min,
                 })) => {
-                    self.cur_lang = number.clamp(0, 255) as u8;
-                    self.l_hyf = left_hyphen_min;
-                    self.r_hyf = right_hyphen_min;
+                    self.cur_lang = (*number).clamp(0, 255) as u8;
+                    self.l_hyf = *left_hyphen_min;
+                    self.r_hyf = *right_hyphen_min;
                     s = self.vm.nodes.link(cur);
                     if let Some(n) = s {
                         prev_s = cur;
@@ -3314,7 +3422,7 @@ impl<'a> LineBreaker<'a> {
                 // pdftex.web §894: a left/right math node belongs to the
                 // punctuation that may precede a word; ordinary math
                 // on/off nodes end the search.
-                Some(Node::Math { subtype, .. }) if subtype >= L_CODE => {
+                Some(Node::Math { subtype, .. }) if *subtype >= L_CODE => {
                     s = self.vm.nodes.link(cur);
                     if let Some(n) = s {
                         prev_s = cur;
@@ -3352,19 +3460,21 @@ impl<'a> LineBreaker<'a> {
         let ha = prev_s;
 
         // Which characters belong to the word?
-        let mut hu = vec![NON_CHAR; 66];
-        let mut hc = vec![0u8; 66];
+        let mut hu = [NON_CHAR; 66];
+        let mut hc = [0u8; 66];
         let mut hn = 0usize;
         let mut hb = None;
         let mut hyf_bchar = self.vm.font(hf).bchar;
         loop {
-            match self.vm.nodes.get(cur).cloned() {
+            match self.vm.nodes.get(cur) {
                 Some(Node::Char { font, character }) => {
+                    let (font, character) = (*font, *character);
                     if font != hf {
                         break;
                     }
                     hyf_bchar = character as u16;
-                    if self.vm.hyph_lc_code(character) == 0 {
+                    let lc = self.vm.hyph_lc_code(character);
+                    if lc == 0 {
                         break;
                     }
                     if hn == 63 {
@@ -3373,7 +3483,7 @@ impl<'a> LineBreaker<'a> {
                     hb = Some(cur);
                     hn += 1;
                     hu[hn] = character as u16;
-                    hc[hn] = self.vm.hyph_lc_code(character);
+                    hc[hn] = lc;
                     hyf_bchar = NON_CHAR;
                 }
                 Some(Node::Ligature {
@@ -3382,6 +3492,7 @@ impl<'a> LineBreaker<'a> {
                     subtype,
                     ..
                 }) => {
+                    let (font, list, subtype) = (*font, *list, *subtype);
                     if font != hf {
                         break;
                     }
@@ -3394,10 +3505,10 @@ impl<'a> LineBreaker<'a> {
                     }
                     let mut ok = true;
                     while let Some(id) = q {
-                        let Some(Node::Char { character, .. }) = self.vm.nodes.get(id).cloned()
-                        else {
+                        let Some(Node::Char { character, .. }) = self.vm.nodes.get(id) else {
                             break;
                         };
+                        let character = *character;
                         let lc = self.vm.hyph_lc_code(character);
                         if lc == 0 {
                             ok = false;
@@ -3423,7 +3534,7 @@ impl<'a> LineBreaker<'a> {
                         NON_CHAR
                     };
                 }
-                Some(Node::Kern { subtype, .. }) if subtype == crate::nodes::NORMAL => {
+                Some(Node::Kern { subtype, .. }) if *subtype == crate::nodes::NORMAL => {
                     hb = Some(cur);
                     hyf_bchar = self.vm.font(hf).bchar;
                 }
@@ -3467,13 +3578,15 @@ impl<'a> LineBreaker<'a> {
         };
 
         self.vm.ensure_trie();
-        let hyf = self
-            .vm
-            .hyph
-            .hyphenate(&hc[1..=hn], self.cur_lang, self.l_hyf, self.r_hyf);
-        if !(self.l_hyf as usize..=hn - self.r_hyf as usize)
-            .any(|j| hyf.get(j).map(|v| v % 2 == 1).unwrap_or(false))
-        {
+        let mut hyf = [0u8; 66];
+        self.vm.hyph.hyphenate_into(
+            &hc[1..=hn],
+            self.cur_lang,
+            self.l_hyf,
+            self.r_hyf,
+            &mut hyf[..=hn],
+        );
+        if !(self.l_hyf as usize..=hn - self.r_hyf as usize).any(|j| hyf[j] % 2 == 1) {
             return;
         }
 
@@ -3488,9 +3601,9 @@ impl<'a> LineBreaker<'a> {
         hf: FontId,
         hyf_char: u8,
         hyf_bchar: u16,
-        mut hu: Vec<u16>,
-        hc: Vec<u8>,
-        mut hyf: Vec<u8>,
+        mut hu: [u16; 66],
+        hc: [u8; 66],
+        mut hyf: [u8; 66],
         hn: usize,
     ) {
         let q = self.vm.nodes.link(hb);
@@ -3503,8 +3616,18 @@ impl<'a> LineBreaker<'a> {
         let mut init_lft = false;
         let s;
         let j;
-        match self.vm.nodes.get(ha).cloned() {
-            Some(Node::Char { font, character }) => {
+        let ha_kind = match self.vm.nodes.get(ha) {
+            Some(Node::Char { font, character }) => Some((0u8, *font, *character, None, 0)),
+            Some(Node::Ligature {
+                font,
+                list,
+                subtype,
+                character,
+            }) => Some((1, *font, *character, *list, *subtype)),
+            _ => None,
+        };
+        match ha_kind {
+            Some((0, font, character, _, _)) => {
                 if font != hf {
                     // found2
                     s = ha;
@@ -3523,12 +3646,7 @@ impl<'a> LineBreaker<'a> {
                 init_lig = false;
                 hu[0] = character as u16;
             }
-            Some(Node::Ligature {
-                font,
-                list,
-                subtype,
-                character,
-            }) => {
+            Some((1, font, character, list, subtype)) => {
                 if font != hf {
                     s = ha;
                     j = 0;
@@ -3606,9 +3724,9 @@ impl<'a> LineBreaker<'a> {
         hf: FontId,
         hyf_char: u8,
         bchar: &mut u16,
-        hu: &mut [u16],
-        _hc: &[u8],
-        hyf: &mut [u8],
+        hu: &mut [u16; 66],
+        _hc: &[u8; 66],
+        hyf: &mut [u8; 66],
         hn: usize,
         mut j: usize,
         init_list: Option<NodeId>,
@@ -3618,8 +3736,8 @@ impl<'a> LineBreaker<'a> {
         let hold_head = self.vm.nodes.alloc(Node::Penalty { penalty: 0 });
         let mut ctx = HyphCtx {
             hf,
-            hu: hu.to_vec(),
-            hyf: hyf.to_vec(),
+            hu: *hu,
+            hyf: *hyf,
             hold_head,
             init_list,
             init_lig,
@@ -3807,9 +3925,10 @@ impl<'a> LineBreaker<'a> {
                 lft_hit = ctx.init_lft;
             }
             while let Some(id) = p {
-                let Some(Node::Char { character, .. }) = self.vm.nodes.get(id).cloned() else {
+                let Some(Node::Char { character, .. }) = self.vm.nodes.get(id) else {
                     break;
                 };
+                let character = *character;
                 self.append_char_to(&mut t, ctx.hf, character);
                 p = self.vm.nodes.link(id);
             }
@@ -4118,8 +4237,8 @@ impl<'a> LineBreaker<'a> {
 
 struct HyphCtx {
     hf: FontId,
-    hu: Vec<u16>,
-    hyf: Vec<u8>,
+    hu: [u16; 66],
+    hyf: [u8; 66],
     hold_head: NodeId,
     init_list: Option<NodeId>,
     init_lig: bool,
@@ -4366,5 +4485,63 @@ mod tests {
         assert!(!LineBreaker::glue_break_legal(Some(&glue)));
         assert!(!LineBreaker::glue_break_legal(Some(&penalty)));
         assert!(!LineBreaker::glue_break_legal(None));
+    }
+
+    #[test]
+    fn failed_margin_substitution_is_not_cached_at_either_level() {
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let mut cache = MarginKernVarCache::new(vm.font_expand.cache_generation());
+        let mut edge = EdgeProtrusion {
+            character: Some(EdgeChar::Char {
+                font: FontId::NULL,
+                character: b'a',
+            }),
+            ..Default::default()
+        };
+        edge.variations(&mut vm, &mut cache);
+        assert!(!vm.done);
+        assert!(edge.variations.is_none());
+        assert!(cache.entries.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn margin_kern_var_cache_does_not_suppress_uninitialized_elink_error() {
+        use crate::fonts::{FontInfo, ParsedFont};
+
+        let mut vm = Vm::new(BATCH_MODE, true).expect("test startup environment");
+        let base = vm.install_parsed_font(ParsedFont {
+            info: FontInfo::null(),
+            params: vec![0; 7],
+        });
+        let stretch = vm.install_parsed_font(ParsedFont {
+            info: FontInfo::null(),
+            params: vec![0; 7],
+        });
+        // Set stretch limit without linking `elink` to trigger the diagnostic path.
+        vm.font_expand.entry(stretch).expand_ratio = 20;
+        let entry = vm.font_expand.entry(base);
+        entry.step = 10;
+        entry.stretch = Some(stretch);
+        vm.font_codes.set_lp(base, b'a', 100);
+
+        let edge = EdgeChar::Char {
+            font: base,
+            character: b'a',
+        };
+        let mut cache = MarginKernVarCache::new(vm.font_expand.cache_generation());
+        let first_errors = {
+            let before = vm.error_count;
+            let generation = vm.font_expand.cache_generation();
+            let _ = cache.resolve(&mut vm, edge, generation);
+            vm.error_count - before
+        };
+        let second_errors = {
+            let before = vm.error_count;
+            let generation = vm.font_expand.cache_generation();
+            let _ = cache.resolve(&mut vm, edge, generation);
+            vm.error_count - before
+        };
+        assert_eq!(first_errors, 1);
+        assert_eq!(second_errors, 1);
     }
 }
